@@ -1,6 +1,7 @@
 """A Python bot library for Veiled with a discord.py style API."""
 
 from . import app_commands as app_commands
+from . import compat as compat
 from . import ui as ui
 from . import utils as utils
 from ._version import __version__ as __version__

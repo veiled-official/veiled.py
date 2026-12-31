@@ -1,0 +1,78 @@
+---
+title: Migrating from discord.py (Zero-Code & REST v10)
+description: Run existing discord.py bots on Veiled with zero code changes, use VeiledV10Client for v10 REST + Ed25519 verification, or migrate natively to veiled.py.
+---
+
+Veiled supports two migration paths from `discord.py`:
+
+1. **Zero-code compatibility** via `veiled.compat.patch_discord_py()` so an existing `discord.py` codebase points directly at Veiled's API, Gateway, and CDN.
+2. **Native `veiled.py`** with full Room/Lane types and v10 governance methods — see [Coming from discord.py](/migrating-from-discord-py) and [v10 Governance](/popular-topics/v10-managers).
+
+## Zero-Code `discord.py` Patch
+
+Call `patch_discord_py()` before starting your `discord.py` client. It redirects `discord.http.Route.BASE`, `discord.asset.Asset.BASE`, and gateway defaults to Veiled:
+
+```python title="discord.py"
+import os
+import discord
+from veiled.compat import patch_discord_py
+
+patch_discord_py()
+
+intents = discord.Intents.default()
+intents.message_content = True
+client = discord.Client(intents=intents)
+
+
+@client.event
+async def on_ready():
+    print(f"Connected to Veiled as {client.user}")
+
+
+client.run(os.environ["VEILED_BOT_TOKEN"])
+```
+
+If you run a self-hosted or staging Veiled cluster, pass custom URLs:
+
+```python
+from veiled.compat import patch_discord_py
+
+result = patch_discord_py(
+    base_url="https://api.veiled.lol/api/v10",
+    gateway_url="wss://gateway.veiled.lol",
+    cdn_url="https://cdn.veiled.lol",
+)
+```
+
+## Lightweight REST v10 Client & Ed25519 Verification
+
+`VeiledV10Client` provides direct async access to all Veiled `/api/v10` endpoints (guilds, channels, messages, `guilds.join`, member flags, bulk-ban, prune, soundboard, AutoMod, audit logs, stage instances, polls, webhooks, role connections, and entitlements) with automatic `429` rate-limit retries and `X-Audit-Log-Reason` headers:
+
+```python
+from veiled.compat import VeiledV10Client
+
+
+async def inspect_guild(token: str, guild_id: int) -> None:
+    async with VeiledV10Client(token) as api:
+        me = await api.get_current_user()
+        guild = await api.get_guild(guild_id)
+        logs = await api.get_audit_logs(guild_id, limit=10)
+        print(me.get("username"), guild.get("name"), len(logs.get("audit_log_entries", [])))
+```
+
+For HTTP interaction endpoints, verify `X-Signature-Ed25519` and `X-Signature-Timestamp` without extra dependencies:
+
+```python
+from veiled.compat import verify_interaction_signature
+
+is_valid = verify_interaction_signature(
+    public_key_hex="d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+    signature_hex="00" * 64,
+    timestamp="1700000000",
+    body=b'{"type":1}',
+)
+```
+
+## Moving to Native `veiled.py`
+
+When you are ready to adopt `veiled.py` natively for typed `Room`, `TextLane`, `app_commands`, and `ui` views, follow the step-by-step rename table in [Coming from discord.py](/migrating-from-discord-py).
