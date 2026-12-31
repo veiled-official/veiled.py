@@ -120,7 +120,9 @@ async def test_edit_a_thread(client: EventLog, server: FakeVeiled) -> None:
     for action in ("archive", "unarchive", "lock", "unlock", "pin"):
         server.reply(f"POST {THREAD}/{action}", {"thread": thread_data(THREAD_ID, "Plans", isLocked=True)})
     server.requests.clear()
-    assert await thread.edit(name="Plans", archived=True, locked=True, pinned=False) is thread
+    changed = await thread.edit(name="Plans", archived=True, locked=True, pinned=False)
+    assert (changed, changed.name, changed.locked) == (thread, "Plans", True)
+    assert (thread.name, thread.locked) != ("Plans", True)
     assert server.routes() == [
         f"PATCH {THREAD}",
         f"POST {THREAD}/lock",

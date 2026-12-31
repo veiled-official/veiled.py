@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import TYPE_CHECKING, NamedTuple
@@ -107,7 +108,7 @@ class Thread(Messageable, Object):
         locked: bool = MISSING,
         pinned: bool = MISSING,
     ) -> Thread:
-        """Edit the thread and return it. Veiled needs one request for each of the last three options.
+        """Edit the thread and return the new version. Each of the last three options needs a request.
 
         ``auto_archive_duration`` is 60, 1440, 4320 or 10080 minutes. A lane has one pinned thread, so
         ``pinned=True`` unpins the others.
@@ -121,17 +122,18 @@ class Thread(Messageable, Object):
             body["slowmode"] = slowmode_delay
         if not body and archived is MISSING and locked is MISSING and pinned is MISSING:
             raise TypeError("Pass at least one option.")
+        changed = copy.copy(self)
         if archived is False:
-            await self._change("/unarchive")
+            await changed._change("/unarchive")
         if body:
-            self._update(read_object(await self._request("PATCH", "", json=body), "thread"))
+            changed._update(read_object(await self._request("PATCH", "", json=body), "thread"))
         if locked is not MISSING:
-            await self._change("/lock" if locked else "/unlock")
+            await changed._change("/lock" if locked else "/unlock")
         if pinned is not MISSING:
-            await self._pin(pinned)
+            await changed._pin(pinned)
         if archived:
-            await self._change("/archive")
-        return self
+            await changed._change("/archive")
+        return changed
 
     async def delete(self) -> None:
         """Delete the thread. Veiled also deletes its first message and every reply."""

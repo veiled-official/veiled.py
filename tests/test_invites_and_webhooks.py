@@ -92,14 +92,13 @@ async def test_create_and_list_invites(client: EventLog, server: FakeVeiled) -> 
 
 async def test_fetch_an_invite_of_another_room(client: EventLog, server: FakeVeiled) -> None:
     room = {"id": "5", "name": "Other", "description": "Hello", "icon": None, "banner": None}
-    data = invite_data(Room=room, inviter={"username": "mara", "displayName": "Mara", "avatar": None})
-    del data["roleIds"]
+    inviter = {"username": "mara", "displayName": "Mara", "avatar": None}
+    data = {"Room": room, "inviter": inviter, "alreadyMember": False, "laneId": None, "onlineCount": 1}
     server.reply("GET /invites/abc", {"invite": data})
     invite = await client.fetch_invite("https://veiled.lol/abc")
     assert isinstance(invite.room, veiled.PartialInviteRoom)
-    assert (invite.room.name, invite.role_ids, invite.lane) == ("Other", None, None)
-    assert invite.inviter is not None
-    assert (invite.inviter.id, invite.inviter.name) == (MARA_ID, "mara")
+    assert (invite.code, invite.room.name, invite.role_ids, invite.lane) == ("abc", "Other", None, None)
+    assert (invite.max_age, invite.max_uses, invite.temporary, invite.inviter) == (None, None, None, None)
 
 
 async def test_invite_and_webhook_events(client: EventLog, server: FakeVeiled) -> None:

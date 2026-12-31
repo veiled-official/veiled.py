@@ -287,6 +287,7 @@ class ForumLane(_ThreadedLane):
         auto_archive_duration: int | None = None,
     ) -> ThreadWithMessage:
         """Create a post with at most 5 tags. Veiled takes no embeds and no components in its first message.
+        Veiled puts the name of the post before the text of that message.
 
         If Veiled publishes the post without some of its files, this method raises :exc:`IncompleteUpload`.
         """

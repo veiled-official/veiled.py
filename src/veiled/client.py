@@ -172,8 +172,9 @@ class Client:
 
     async def fetch_invite(self, code: str, /) -> Invite:
         """Load an invite by its code or its address."""
-        route = Route("GET", "/invites/{code}", code=code.rstrip("/").rpartition("/")[2])
-        data = read_object(await self._http.request(route), "invite")
+        code = code.rstrip("/").rpartition("/")[2]
+        answer = await self._http.request(Route("GET", "/invites/{code}", code=code))
+        data = {**read_object(answer, "invite"), "code": code}
         details = data.get("Room")
         room_id = optional_id(details, "id") if isinstance(details, dict) else None
         return Invite(self._state, data, self.get_room(room_id or 0))

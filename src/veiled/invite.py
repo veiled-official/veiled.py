@@ -35,7 +35,7 @@ class Invite:
     """An invite to a room.
 
     ``max_age`` is in seconds. The value 0 of ``max_age`` and ``max_uses`` means no limit. An invite from
-    :meth:`Client.fetch_invite` does not name its roles, so ``role_ids`` is ``None``.
+    :meth:`Client.fetch_invite` is a preview without its limits, inviter and roles. They are ``None`` there.
     """
 
     def __init__(self, state: ConnectionState, data: Payload, room: Room | None) -> None:
@@ -49,10 +49,10 @@ class Invite:
         self.lane_id = optional_id(data, "laneId")
         self.inviter_id = optional_id(data, "inviterId")
         self.inviter = self._read_inviter(data)
-        self.max_age = read_int(data, "maxAge")
-        self.max_uses = read_int(data, "maxUses")
+        self.max_age = read_int(data, "maxAge") if "maxAge" in data else None
+        self.max_uses = read_int(data, "maxUses") if "maxUses" in data else None
         self.uses = optional_int(data, "uses")
-        self.temporary = data.get("temporary") is True
+        self.temporary = data["temporary"] is True if "temporary" in data else None
         roles = data.get("roleIds")
         self.role_ids = [int(role_id) for role_id in roles] if isinstance(roles, list) else None
         self.created_at = read_time(data, "createdAt")

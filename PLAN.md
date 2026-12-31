@@ -165,14 +165,14 @@ Main decisions:
 2. **Messages: built.** Messages, replies, edits, reactions, pins, history, files, embeds, allowed mentions, avatars and icons.
 3. **Commands: built.** `ext.commands` with groups, cogs, extensions, converters, flags, checks, cooldowns and help. `ext.tasks`.
 4. **Interactions: built and tested live.** Slash commands, groups, context menus, autocomplete, `tree.sync()`, buttons, selects, layouts, modals, dynamic items, persistent views, hybrid commands and `GroupCog`. The first answer is due in 3 seconds. The bot can answer for 15 minutes.
-5. **Room management: built, not tested live.** Members, roles, moderation, overwrites, threads, forums, invites, webhooks, scheduled events, direct messages, presence.
+5. **Room management: built and tested live, except the member cache and member events.** Members, roles, moderation, overwrites, threads, forums, invites, webhooks, scheduled events, direct messages, presence.
 6. **Release.** Documentation, migration guide, examples, a long connection test, PyPI.
 
 Voice playback is outside the plan. Music bots can use `veilink`.
 
 ## Server gaps
 
-We found these in the server code. Gap 17 is fixed in production. Gap 30 has a fix that is not deployed.
+We found these in the server code. Gaps 17 and 30 have fixes on the `main` branch of the server. A push there only builds images. The deploy is a separate manual run.
 
 1. `GET /rooms/:id/lanes` answers 400 for every failure, including "Access denied" and internal errors. The library reads the text to see that a bot lost access.
 2. The gateway answers `Invalid bot token` also when its database lookup fails. The library checks the token again with `GET /bots/@me`.
@@ -190,7 +190,7 @@ We found these in the server code. Gap 17 is fixed in production. Gap 30 has a f
 14. `PATCH /messages/:id` ignores `allowed_mentions`.
 15. Pinning a message sends no `MESSAGE_UPDATE`. Bots see only the pin notice.
 16. History cannot start at a date. A cursor to a message that a single request deleted gives 404.
-17. Bots receive mentions in `content` as HTML spans with the display name. **Fixed on 31 December 2026:** veiled.js converts them since commit `e247d93`. The server escapes the names since commit `449a99103`, which is in production.
+17. Bots receive mentions in `content` as HTML spans with the display name. **Fixed on 31 December 2026:** veiled.js converts them since commit `e247d93`. The server escapes the names since commit `449a99103`. We did not confirm that this commit is deployed.
 18. `GET /bots/@me` does not name the owner of the application. This affects `is_owner`.
 19. `GET /lanes/:id/permission-overwrites` needs `MANAGE_CHANNELS`, and no other route outside `/api/v10` gives the lane permissions of a member. This affects `has_permissions`.
 20. A nickname that contains `@here` or another mentioned name can get a second span inside its own. This comes from reading `formatMentionsInContent`. We did not test it.
@@ -203,7 +203,7 @@ We found these in the server code. Gap 17 is fixed in production. Gap 30 has a f
 27. `INTERACTION_CREATE` does not say that a command was used in a thread.
 28. Veiled accepts `nsfw`, `contexts`, `integration_types` and localizations for commands but does not use them.
 29. Command interactions have numeric IDs and component interactions have UUIDs.
-30. **No bot can send a second message after a command.** `POST /interactions/commands/:id/followups` always answers 410 with "The initial interaction acknowledgement deadline has passed." `botCommandResponseRoutes.ts` creates the follow-up without `acknowledgementDeadline`, and `isBotCommandAcknowledgementOpen` reads the missing value as expired. Use `send_message` once, or edit the answer. The first `followup.send()` after `defer()` works, because it completes the deferral. In the live test, follow-ups worked for a menu and a form on a public message. **A fix exists** in the working copy of the server. It is tested but not committed and not deployed.
+30. **No bot can send a second message after a command.** `POST /interactions/commands/:id/followups` always answers 410 with "The initial interaction acknowledgement deadline has passed." `botCommandResponseRoutes.ts` creates the follow-up without `acknowledgementDeadline`, and `isBotCommandAcknowledgementOpen` reads the missing value as expired. Use `send_message` once, or edit the answer. The first `followup.send()` after `defer()` works, because it completes the deferral. In the live test, follow-ups worked for a menu and a form on a public message. **The fix is commit `7cdd836c7`.** It was not deployed on 31 December 2026: a live test still got 410.
 31. The web client does not request autocomplete. The API route works. The web client shows no suggestions, and the user writes the options as text in their order.
 32. A bot cannot create a thread without a message.
 33. The list of bans has only the order newest first. There is no route for one ban.
@@ -217,7 +217,11 @@ We found these in the server code. Gap 17 is fixed in production. Gap 30 has a f
 41. A bot can cancel a scheduled event but cannot delete it or set its cover.
 42. The first presence events arrive after the connection. `on_presence_update` can run at the start without a real change.
 
-We found gaps 32 to 42 in the server code. No live test confirmed them.
+43. `GET /invites/:code` is a preview. It has no code, no limits and no ID of the inviter. The library takes the code from the request, and the other values are `None`.
+44. Veiled puts the name of a forum post before the text of its first message, with an empty line between them.
+45. A bot cannot change its own roles. The server answers 400, because the bot has a role as high as its own.
+
+We found gaps 32 to 42 in the server code. The live test found gaps 43 to 45.
 
 Observations about veiled.js:
 
@@ -244,3 +248,5 @@ On 31 December 2026 a test bot logged in to production, loaded one room with one
 On 31 December 2026 the interactions ran against production in the test room, through the web client. These parts worked: `tree.sync()` for one room, `fetch_commands()`, a command group with text, user, lane and file options, a context menu, a hybrid command as message and as slash command, string and user menus, a form, private answers, `defer()`, an edit and a deletion of a private answer, a file in an answer, and a layout. Autocomplete worked through the API route. The test confirmed gaps 23 and 30, and it found gap 31. It also found that `original_response()` returned the old text after `edit_message()`. The library now loads the message.
 
 Not tested live: global commands, persistent views after a restart, dynamic items, role, lane and mentionable menus, commands in threads, and answers after more than 5 seconds.
+
+On 31 December 2026 room management ran against production in the test room. These parts worked: loading and searching members, roles, lane options and overwrites, a cloned lane, threads with history and members, forum posts and tags, invites, a webhook, a scheduled event and the presence of the bot. In a direct message, sending, editing, reactions, history, buttons, a form and a reply worked. A slash command got a `Member` for its user and its option. The test found two errors in the library, which are fixed: `fetch_invite()` failed, and `on_thread_update` did not run after the bot's own edit. Not tested live: the member cache and member events, because the bot does not have the `members` intent, and nicknames, timeouts, kicks, bans and the roles of other members.
