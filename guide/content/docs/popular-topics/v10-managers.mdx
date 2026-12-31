@@ -1,0 +1,54 @@
+---
+title: Soundboard, AutoMod, Stage & v10 Governance
+description: Manage soundboard sounds, AutoMod rules, audit logs, stage instances, voice states, polls, and member pruning on Room.
+---
+
+Starting in **0.1.0a1**, `Room` includes async methods backed by Veiled's Discord-compatible `/api/v10` endpoints.
+
+## Soundboard
+
+```python
+sounds = await room.fetch_soundboard_sounds()
+await room.send_soundboard_sound(voice_lane_id, str(sounds[0]["sound_id"]))
+```
+
+## AutoMod
+
+```python
+rules = await room.fetch_automod_rules()
+rule = await room.create_automod_rule({
+    "name": "Block Spam Links",
+    "event_type": 1,
+    "trigger_type": 1,
+    "trigger_metadata": {"keyword_filter": ["bad-link.example"]},
+    "actions": [{"type": 1, "metadata": {"custom_message": "Links are blocked here."}}],
+    "enabled": True,
+})
+await room.delete_automod_rule(str(rule["id"]))
+```
+
+## Audit Logs
+
+```python
+logs = await room.fetch_audit_logs(limit=25)
+print(logs.get("audit_log_entries", []))
+```
+
+## Stage Instances & Voice
+
+```python
+stage = await room.create_stage_instance(stage_lane_id, topic="Community Q&A")
+regions = await room.fetch_voice_regions()
+await room.update_member_voice_state(user_id, stage_lane_id, suppress=False)
+await room.delete_stage_instance(stage_lane_id)
+```
+
+## Member Prune & Polls
+
+```python
+estimate = await room.estimate_prune_members(days=7)
+pruned = await room.prune_members(days=7, compute_prune_count=True)
+
+voters = await room.fetch_poll_answer_voters(lane_id, message_id, 1)
+await room.expire_poll(lane_id, message_id)
+```

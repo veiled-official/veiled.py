@@ -19,6 +19,7 @@
     "scheduled-events",
     "tasks",
     "threads",
+    "v10-managers",
     "webhooks"
   ]
 }
