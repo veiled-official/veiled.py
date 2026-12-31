@@ -172,7 +172,7 @@ Voice playback is outside the plan. Music bots can use `veilink`.
 
 ## Server gaps
 
-We found these in the server code. Gaps 17 and 30 have fixes on the `main` branch of the server. A push there only builds images. The deploy is a separate manual run.
+We found these in the server code. Gaps 17 and 30 are fixed in production. A push to `main` of the server only builds images. The deploy is a separate manual run.
 
 1. `GET /rooms/:id/lanes` answers 400 for every failure, including "Access denied" and internal errors. The library reads the text to see that a bot lost access.
 2. The gateway answers `Invalid bot token` also when its database lookup fails. The library checks the token again with `GET /bots/@me`.
@@ -190,7 +190,7 @@ We found these in the server code. Gaps 17 and 30 have fixes on the `main` branc
 14. `PATCH /messages/:id` ignores `allowed_mentions`.
 15. Pinning a message sends no `MESSAGE_UPDATE`. Bots see only the pin notice.
 16. History cannot start at a date. A cursor to a message that a single request deleted gives 404.
-17. Bots receive mentions in `content` as HTML spans with the display name. **Fixed on 31 December 2026:** veiled.js converts them since commit `e247d93`. The server escapes the names since commit `449a99103`. We did not confirm that this commit is deployed.
+17. Bots receive mentions in `content` as HTML spans with the display name. **Fixed on 31 December 2026:** veiled.js converts them since commit `e247d93`. The server escapes the names since commit `449a99103`. It was deployed on 31 December 2026.
 18. `GET /bots/@me` does not name the owner of the application. This affects `is_owner`.
 19. `GET /lanes/:id/permission-overwrites` needs `MANAGE_CHANNELS`, and no other route outside `/api/v10` gives the lane permissions of a member. This affects `has_permissions`.
 20. A nickname that contains `@here` or another mentioned name can get a second span inside its own. This comes from reading `formatMentionsInContent`. We did not test it.
@@ -203,7 +203,7 @@ We found these in the server code. Gaps 17 and 30 have fixes on the `main` branc
 27. `INTERACTION_CREATE` does not say that a command was used in a thread.
 28. Veiled accepts `nsfw`, `contexts`, `integration_types` and localizations for commands but does not use them.
 29. Command interactions have numeric IDs and component interactions have UUIDs.
-30. **No bot can send a second message after a command.** `POST /interactions/commands/:id/followups` always answers 410 with "The initial interaction acknowledgement deadline has passed." `botCommandResponseRoutes.ts` creates the follow-up without `acknowledgementDeadline`, and `isBotCommandAcknowledgementOpen` reads the missing value as expired. Use `send_message` once, or edit the answer. The first `followup.send()` after `defer()` works, because it completes the deferral. In the live test, follow-ups worked for a menu and a form on a public message. **The fix is commit `7cdd836c7`.** It was not deployed on 31 December 2026: a live test still got 410.
+30. **No bot could send a second message after a command.** `POST /interactions/commands/:id/followups` always answered 410 with "The initial interaction acknowledgement deadline has passed." `botCommandResponseRoutes.ts` creates the follow-up without `acknowledgementDeadline`, and `isBotCommandAcknowledgementOpen` reads the missing value as expired. Use `send_message` once, or edit the answer. The first `followup.send()` after `defer()` works, because it completes the deferral. In the live test, follow-ups worked for a menu and a form on a public message. **Fixed on 31 December 2026** with commit `7cdd836c7`. A live test then sent private and public follow-ups, edited them and deleted them.
 31. The web client does not request autocomplete. The API route works. The web client shows no suggestions, and the user writes the options as text in their order.
 32. A bot cannot create a thread without a message.
 33. The list of bans has only the order newest first. There is no route for one ban.

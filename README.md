@@ -145,7 +145,7 @@ client.run(os.environ["VEILED_BOT_TOKEN"])
 
 `tree.sync()` replaces every registered command of the bot in that scope. To test in one room, use `tree.copy_global_to(room=...)` and `tree.sync(room=...)`.
 
-Answer within 3 seconds, or call `interaction.response.defer()` first. A deferral fixes whether the next message is private. Veiled currently refuses more messages after a slash command (error 410), so edit the answer instead. Veiled cannot limit the mentions in an answer, so do not repeat user text in a public answer without a check.
+Answer within 3 seconds, or call `interaction.response.defer()` first. A deferral fixes whether the next message is private. Use `interaction.followup.send()` for more messages. Veiled cannot limit the mentions in an answer, so do not repeat user text in a public answer without a check.
 
 `commands.Bot` has a tree in `bot.tree`. `@bot.hybrid_command()` creates a text command and a slash command together.
 
