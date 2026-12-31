@@ -1,0 +1,67 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "veiled.py"
+dynamic = ["version"]
+description = "Python bot library for Veiled with a discord.py style API"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["veiled", "bot", "api", "discord.py"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: AsyncIO",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3 :: Only",
+    "Typing :: Typed",
+]
+dependencies = [
+    "aiohttp>=3.11,<4",
+    "python-socketio>=5.12,<6",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.0",
+    "pytest>=9.2",
+    "pytest-asyncio>=1.5",
+    "ruff>=0.15",
+]
+
+[tool.hatch.version]
+path = "src/veiled/_version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/veiled"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "LICENSE"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+filterwarnings = ["error"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["ASYNC", "B", "C4", "E", "F", "I", "N", "PL", "PT", "RET", "RUF", "SIM", "UP", "W"]
+ignore = ["ASYNC110", "N818", "PLR0913", "PLR2004", "SIM905"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/veiled/__init__.py" = ["F403"]
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["socketio.*"]
+ignore_missing_imports = true
