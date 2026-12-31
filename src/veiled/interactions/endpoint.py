@@ -10,25 +10,30 @@ if TYPE_CHECKING:
 
 COMMAND_PATH = "/interactions/commands/{interaction_id}"
 COMPONENT_PATH = "/interactions/{interaction_id}"
+DIRECT_PATH = "/dms/interactions/{interaction_id}"
+
+PATHS = {"command": COMMAND_PATH, "component": COMPONENT_PATH, "dm_component": DIRECT_PATH}
 
 
 class Endpoint:
-    """The routes that answer one interaction. Commands and components have different routes."""
+    """The routes that answer one interaction. Each kind of interaction has its own routes."""
 
-    def __init__(self, http: HTTPClient, interaction_id: str, *, command: bool) -> None:
+    def __init__(self, http: HTTPClient, interaction_id: str, *, kind: str) -> None:
         self._http = http
         self.id = interaction_id
-        self.command = command
+        self.kind = kind
 
     def sibling(self, interaction_id: str) -> Endpoint:
         """Return the routes of a private message that followed this interaction."""
-        return Endpoint(self._http, interaction_id, command=self.command)
+        return Endpoint(self._http, interaction_id, kind=self.kind)
 
     async def callback(self, body: Payload) -> Payload:
         return await self._request("POST", "/callback", body)
 
     async def follow_up(self, body: Payload) -> Payload:
-        return await self._request("POST", "/followups", {"type": "reply", **body} if self.command else body)
+        return await self._request(
+            "POST", "/followups", {"type": "reply", **body} if self.kind == "command" else body
+        )
 
     async def read_reply(self) -> Payload:
         return await self._request("GET", "/response")
@@ -40,6 +45,7 @@ class Endpoint:
         await self._request("DELETE", "/response")
 
     async def _request(self, method: str, path: str, body: Payload | None = None) -> Payload:
-        base = COMMAND_PATH if self.command else COMPONENT_PATH
-        answer = await self._http.request(Route(method, base + path, interaction_id=self.id), json=body)
+        answer = await self._http.request(
+            Route(method, PATHS[self.kind] + path, interaction_id=self.id), json=body
+        )
         return answer if isinstance(answer, dict) else {}

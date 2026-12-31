@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 from collections.abc import Callable, Mapping
 from typing import Any
+from urllib.parse import quote
 
 import aiohttp
 from yarl import URL
@@ -46,15 +47,19 @@ class HTTPClient:
         json: object = None,
         query: Mapping[str, int | str] | None = None,
         form: Callable[[], aiohttp.FormData] | None = None,
+        reason: str | None = None,
     ) -> object:
+        """Send a request. ``reason`` goes to the audit log, on the routes that read the header."""
         url = self.api_url.joinpath("api/v1", route.path.lstrip("/"), encoded=True).update_query(query)
+
+        headers = {} if reason is None else {"X-Audit-Log-Reason": quote(reason)}
 
         async def attempt() -> object:
             if form:
-                return await self._attempt(route, url, {"data": form()})
+                return await self._attempt(route, url, headers, {"data": form()})
             if json is None:
-                return await self._attempt(route, url, {"skip_auto_headers": ("Content-Type",)})
-            return await self._attempt(route, url, {"json": json})
+                return await self._attempt(route, url, headers, {"skip_auto_headers": ("Content-Type",)})
+            return await self._attempt(route, url, headers, {"json": json})
 
         return await self._limiter.run(route, attempt)
 
@@ -79,11 +84,18 @@ class HTTPClient:
             raise ClientException("The client is not logged in.")
         return self._session
 
-    async def _attempt(self, route: Route, url: URL, options: dict[str, Any]) -> object:
+    async def _attempt(
+        self, route: Route, url: URL, headers: dict[str, str], options: dict[str, Any]
+    ) -> object:
         timeout = _FILE_TIMEOUT if "data" in options else aiohttp.ClientTimeout(total=self._timeout)
         try:
             async with self._open_session().request(
-                route.method, url, headers=self._headers, allow_redirects=False, timeout=timeout, **options
+                route.method,
+                url,
+                headers={**self._headers, **headers},
+                allow_redirects=False,
+                timeout=timeout,
+                **options,
             ) as response:
                 body = parse_body(await response.read())
         except TimeoutError as error:

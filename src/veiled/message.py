@@ -16,6 +16,7 @@ from .object import Object
 from .outgoing import edit_body, read_sent
 from .payload import Payload, optional_id, optional_str, read_id, read_int, read_objects, read_str
 from .reaction import Reaction
+from .thread import Thread, start_thread
 from .utils import MISSING
 
 if TYPE_CHECKING:
@@ -57,7 +58,7 @@ class PartialMessage(Object):
 
     @property
     def room(self) -> Room | None:
-        """The room of the message, or ``None`` if it is not in the cache."""
+        """The room of the message. It is ``None`` in a direct message or if the cache has no such room."""
         return self.lane._room
 
     async def fetch(self) -> Message:
@@ -123,17 +124,31 @@ class PartialMessage(Object):
         if self._state.user is not None and member.id == self._state.user.id:
             await self._request("DELETE", "/reactions/{emoji}", emoji=str(emoji))
         else:
+            self.lane._refuse_in_direct_message("the removal of the reactions of other users")
             await self._request(
                 "DELETE", "/reactions/{emoji}/users/{user_id}", emoji=str(emoji), user_id=member.id
             )
 
     async def clear_reaction(self, emoji: str | PartialEmoji | Reaction) -> None:
         """Remove every reaction with one emoji."""
+        self.lane._refuse_in_direct_message("clear_reaction")
         await self._request("DELETE", "/reactions/{emoji}/all", emoji=str(emoji))
 
     async def clear_reactions(self) -> None:
         """Remove every reaction."""
+        self.lane._refuse_in_direct_message("clear_reactions")
         await self._request("DELETE", "/reactions")
+
+    async def create_thread(
+        self, *, name: str, auto_archive_duration: int | None = None, private: bool = False
+    ) -> Thread:
+        """Start a thread at the message. Veiled allows one thread for each message.
+
+        ``auto_archive_duration`` is 60, 1440, 4320 or 10080 minutes.
+        """
+        return await start_thread(
+            self.lane, name=name, message=self, auto_archive_duration=auto_archive_duration, private=private
+        )
 
     def to_reference(self) -> MessageReference:
         """Return a reference to the message."""
@@ -144,7 +159,8 @@ class PartialMessage(Object):
     async def _request(
         self, method: str, template: str, *, json: object = None, **parameters: int | str
     ) -> object:
-        route = Route(method, f"/messages/{{message_id}}{template}", message_id=self.id, **parameters)
+        base = "/dms/messages/{message_id}" if self.lane._direct else "/messages/{message_id}"
+        route = Route(method, base + template, message_id=self.id, **parameters)
         return await self._state.http.request(route, json=json)
 
 

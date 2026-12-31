@@ -7,24 +7,30 @@ from typing import TYPE_CHECKING, Generic, TypeVar
 from ...color import Color
 from ...emoji import PartialEmoji
 from ...errors import Forbidden, HTTPException, NotFound
+from ...invite import Invite
 from ...lane import CategoryLane, ForumLane, Lane, StageLane, TextLane, VoiceLane
+from ...member import Member
 from ...message import Message, PartialMessage
 from ...messageable import Messageable
 from ...object import Object
 from ...role import Role
 from ...room import Room
+from ...thread import Thread
 from ...user import User
 from .converter import MODEL_CONVERTERS, Converter
 from .errors import (
     BadArgument,
     BadColorArgument,
+    BadInviteArgument,
     LaneNotFound,
+    MemberNotFound,
     MessageNotFound,
     NoPrivateMessage,
     ObjectNotFound,
     PartialEmojiConversionFailure,
     RoleNotFound,
     RoomNotFound,
+    ThreadNotFound,
     UserNotFound,
 )
 
@@ -37,7 +43,9 @@ __all__ = (
     "ColorConverter",
     "ColourConverter",
     "ForumLaneConverter",
+    "InviteConverter",
     "LaneConverter",
+    "MemberConverter",
     "MessageConverter",
     "ObjectConverter",
     "PartialEmojiConverter",
@@ -46,6 +54,7 @@ __all__ = (
     "RoomConverter",
     "StageLaneConverter",
     "TextLaneConverter",
+    "ThreadConverter",
     "UserConverter",
     "VoiceLaneConverter",
     "clean_content",
@@ -92,6 +101,67 @@ class UserConverter(Converter[User]):
     async def _fetch(self, ctx: Context[Bot], user_id: int) -> User | None:
         try:
             return await ctx.bot.fetch_user(user_id)
+        except HTTPException:
+            return None
+
+
+class MemberConverter(Converter[Member]):
+    """Converts an ID, a mention, a username, a nickname or a display name to a member of the room.
+
+    A member that is not in the cache is loaded.
+    """
+
+    async def convert(self, ctx: Context[Bot], argument: str) -> Member:
+        if ctx.room is None:
+            raise NoPrivateMessage
+        user_id = _read_id(argument, "@!?")
+        name = argument.removeprefix("@")
+        room = ctx.room
+        member = room.get_member_named(name) if user_id is None else room.get_member(user_id)
+        if member is None and user_id is None and name:
+            found = await room.query_members(name, limit=100)
+            member = next((item for item in found if name in (item.name, item.nick, item.global_name)), None)
+        elif member is None and user_id is not None:
+            member = await self._fetch(ctx.room, user_id)
+        if member is None:
+            raise MemberNotFound(argument)
+        return member
+
+    async def _fetch(self, room: Room, user_id: int) -> Member | None:
+        try:
+            return await room.fetch_member(user_id)
+        except HTTPException:
+            return None
+
+
+class InviteConverter(Converter[Invite]):
+    """Converts the code or the address of an invite."""
+
+    async def convert(self, ctx: Context[Bot], argument: str) -> Invite:
+        try:
+            return await ctx.bot.fetch_invite(argument)
+        except HTTPException:
+            raise BadInviteArgument(argument) from None
+
+
+class ThreadConverter(Converter[Thread]):
+    """Converts an ID, a mention or the name of a known thread. An unknown ID is loaded."""
+
+    async def convert(self, ctx: Context[Bot], argument: str) -> Thread:
+        if ctx.room is None:
+            raise NoPrivateMessage
+        thread_id = _read_id(argument, "#")
+        if thread_id is None:
+            thread = next((item for item in ctx.room.threads if item.name == argument), None)
+        else:
+            thread = ctx.room.get_thread(thread_id) or await self._fetch(ctx.room, thread_id)
+        if thread is None:
+            raise ThreadNotFound(argument)
+        return thread
+
+    async def _fetch(self, room: Room, thread_id: int) -> Thread | None:
+        try:
+            return await room.fetch_thread(thread_id)
         except HTTPException:
             return None
 
@@ -255,7 +325,7 @@ class clean_content(Converter[str]):  # noqa: N801
             if kind == "@&":
                 role = ctx.room.get_role(found) if ctx.room else None
                 return f"@{role.name.removeprefix('@') if role else 'deleted-role'}"
-            user = ctx.bot.get_user(found)
+            user = (ctx.room and ctx.room.get_member(found)) or ctx.bot.get_user(found)
             return f"@{user.display_name if user else 'deleted-user'}"
 
         text = re.sub(rf"<(@[!&]?|#){ID}>", replace, argument)
@@ -267,7 +337,9 @@ MODEL_CONVERTERS.update(
         CategoryLane: CategoryLaneConverter,
         Color: ColorConverter,
         ForumLane: ForumLaneConverter,
+        Invite: InviteConverter,
         Lane: LaneConverter,
+        Member: MemberConverter,
         Message: MessageConverter,
         Object: ObjectConverter,
         PartialEmoji: PartialEmojiConverter,
@@ -276,6 +348,7 @@ MODEL_CONVERTERS.update(
         Room: RoomConverter,
         StageLane: StageLaneConverter,
         TextLane: TextLaneConverter,
+        Thread: ThreadConverter,
         User: UserConverter,
         VoiceLane: VoiceLaneConverter,
     }

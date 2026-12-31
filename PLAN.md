@@ -27,6 +27,9 @@ veiled.py is the Python counterpart of `@veiled-org/js`. The API follows discord
 | `gateway/connection.py`, `gateway/replay.py` | Reconnects, duplicate events, acknowledgements |
 | `state/` | Room cache, message cache, users, and the handling of each gateway event |
 | `messageable.py`, `history.py`, `outgoing.py` | Sending, reading and deleting messages in a lane |
+| `room_parts/` | The parts of `Room`: members, moderation, roles, lanes, invites, threads, scheduled events |
+| `member.py`, `thread.py`, `forum.py`, `dm.py`, `invite.py`, `webhook.py`, `scheduled_event.py`, `presence.py` | The models of room management |
+| `lane_options.py`, `role_options.py`, `overwrites.py` | From Python options to the fields of the API |
 | `message.py`, `reaction.py`, `embed.py`, `file.py` and others | One public class or concern per file |
 | `ext/commands/bot.py`, `cog.py`, `extensions.py` | `Bot`, cogs, and modules that load at run time |
 | `ext/commands/core.py`, `groups.py`, `context.py` | Commands, groups and the context of one use |
@@ -50,6 +53,10 @@ Main decisions:
 - **One state machine answers an interaction.** Veiled takes one callback. A deferral uses it in part, and the next answer completes it. `exchange.py` hides this, so that `defer()` and `followup.send()` work as in discord.py.
 - **A private message is an `EphemeralMessage`.** Veiled does not store it as a message. It has a text as its ID, and it cannot be pinned, answered or reacted to.
 - **Interactions run apart from the gateway events.** A slow command does not delay other events.
+- **Members are in the cache only with the `members` intent.** With it, the client loads all members of each room at the start and after a reconnect, 500 for each request. Without it, `room.members` is empty.
+- **A thread loads once.** The first message in an unknown thread causes one `GET /threads/:id`. If the request fails, `message.lane` is a `PartialMessageable` and the client logs a warning.
+- **Each lane type has its own options.** An option that Veiled ignores for that type raises `TypeError`.
+- **The address of a webhook is a secret.** It is not in `repr()` or in logs.
 - **The interaction token is not public.** It works only for `/api/v10`, which the library does not use.
 - **The token stays out of logs.** The Socket.IO library writes it to its logs, so veiled.py turns these logs off. `HTTPException` has no `response` attribute, because that object holds the token.
 
@@ -65,8 +72,15 @@ Main decisions:
 - `Object` compares equal only within one class. Users compare by ID, so `message.author == client.user` works.
 - `message.content` is empty without the `message_content` intent. Discord makes an exception for mentions and own messages. Veiled does not.
 - `history()` leaves out messages in threads. It takes messages as limits, not dates. `oldest_first=True` needs `after`.
-- A message in a thread has a `PartialMessageable` as its lane until milestone 5. It can send and fetch. It cannot show typing or read history.
-- `message.author` is a `User`, not a `Member`, until milestone 5.
+- A message in a thread has a `Thread` as its lane. A thread cannot show typing or list pins. Its history is oldest first only.
+- `message.author` is a `Member` only with the `members` intent. Without it, it is a `User`, because Veiled does not send the member with a message.
+- `lane.edit()`, `create_text_lane()` and similar methods take their options by name. An unknown option raises `TypeError`.
+- A new thread needs a message. Use `message.create_thread()`, or `create_thread(content=...)` on a lane.
+- `unban()`, `Lane.delete()` and the end of a timeout take no `reason`, because Veiled does not store one.
+- `Webhook.send()` needs a logged-in bot. There is no `Webhook.from_url()`, and webhook messages cannot be edited through the webhook.
+- A scheduled event can be cancelled, not deleted. `cancel()` causes `on_scheduled_event_update`.
+- Direct messages and webhooks have no `allowed_mentions`.
+- Not available: `Room.edit()`, `Lane.move()`, `Lane.permissions_for()`, `fetch_ban()`, bulk bans, edits of invites, role icons from files, gradient colors, event covers, recurring events, tags of an existing post, presence options at the start, emoji and sticker management, the audit log, polls and AutoMod.
 - `edit()` has no `allowed_mentions`, because the Veiled route ignores it. The default of the client also does not apply to an edit.
 - `send()` has no `tts`, `stickers`, `poll`, `nonce`, `silent` and `suppress_embeds`. Python raises `TypeError` for them.
 - Veiled stores a mention as an HTML `<span>`. `message.content` gives `<@id>`, `<@&id>`, `@everyone` and `@here` again.
@@ -75,12 +89,12 @@ Main decisions:
 - Role and permission checks send requests, at most once for each address and message. There is no `ctx.permissions`.
 - `Bot.is_owner()` needs `owner_id` or `owner_ids`. Without them it raises `UnsupportedFeature`.
 - An unknown command option raises `TypeError`. discord.py ignores it.
-- `UserConverter` finds a name only among users that the bot has seen. There is no `MemberConverter` until milestone 5.
+- `UserConverter` finds a name only among users that the bot has seen. `MemberConverter` asks Veiled, so it works without the `members` intent.
 - `MessageConverter` takes `<message ID>` or `<lane ID>-<message ID>`, not a link.
-- `clean_content` has only the option `fix_lane_mentions`. `BucketType.role`, `CogMeta`, `AutoShardedBot`, `dm_only` and the help option `dm_help=True` do not exist.
+- `clean_content` has only the option `fix_lane_mentions`. `BucketType.role`, `CogMeta`, `AutoShardedBot` and the help option `dm_help=True` do not exist.
 - `Interaction.id` is a `str`. Commands have a numeric ID, components have a UUID. `Interaction` has no `token`, `locale` and `permissions`.
-- `Interaction.user` is a `User` until milestone 5. `Interaction.lane` is the lane, also for a command in a thread, because Veiled does not name the thread.
-- Interactions in direct messages are not handled until milestone 5. The client logs a warning once. `on_socket_event` receives them.
+- `Interaction.user` is a `Member` in a room, also without the `members` intent. `Interaction.lane` is the lane, also for a command in a thread, because Veiled does not name the thread.
+- In direct messages, buttons, menus and forms work, but Veiled has no slash commands there. A follow-up must be private. A public one raises `UnsupportedFeature`.
 - An answer to an interaction has no `allowed_mentions`. The default of the client does not apply either, and the client logs a warning once.
 - A deferral fixes the visibility of the next message. `followup.send(ephemeral=True)` after a public `defer()` raises `ClientException`. Discord ignores the option there.
 - `delete_original_response()` cannot remove a deferral that has no message yet. It raises `ClientException`.
@@ -140,8 +154,10 @@ Main decisions:
 | `Interaction.guild`, `Interaction.channel` | `Interaction.room`, `Interaction.lane` | 4 |
 | `Member`, `Thread`, `Invite`, `Webhook`, `ScheduledEvent` | same | 5 |
 | `PermissionOverwrite`, `DMChannel` | `PermissionOverwrite`, `DMLane` | 5 |
-
-Names for milestone 5 are proposals.
+| `User.dm_channel`, `create_dm()` | `User.dm_lane`, `create_dm()` | 5 |
+| `Guild.create_text_channel()` and others | `Room.create_text_lane()` and others | 5 |
+| `Member.guild_permissions` | `Member.room_permissions` | 5 |
+| `on_member_join`, `on_thread_create`, `on_invite_create` and others | same | 5 |
 
 ## Milestones and coverage
 
@@ -149,21 +165,21 @@ Names for milestone 5 are proposals.
 2. **Messages: built.** Messages, replies, edits, reactions, pins, history, files, embeds, allowed mentions, avatars and icons.
 3. **Commands: built.** `ext.commands` with groups, cogs, extensions, converters, flags, checks, cooldowns and help. `ext.tasks`.
 4. **Interactions: built and tested live.** Slash commands, groups, context menus, autocomplete, `tree.sync()`, buttons, selects, layouts, modals, dynamic items, persistent views, hybrid commands and `GroupCog`. The first answer is due in 3 seconds. The bot can answer for 15 minutes.
-5. **Room management.** Members, roles, moderation, overwrites, threads, forums, invites, webhooks, scheduled events, direct messages, presence.
+5. **Room management: built, not tested live.** Members, roles, moderation, overwrites, threads, forums, invites, webhooks, scheduled events, direct messages, presence.
 6. **Release.** Documentation, migration guide, examples, a long connection test, PyPI.
 
 Voice playback is outside the plan. Music bots can use `veilink`.
 
 ## Server gaps
 
-We found these in the server code. Only gap 17 has a fix.
+We found these in the server code. Gap 17 is fixed in production. Gap 30 has a fix that is not deployed.
 
 1. `GET /rooms/:id/lanes` answers 400 for every failure, including "Access denied" and internal errors. The library reads the text to see that a bot lost access.
 2. The gateway answers `Invalid bot token` also when its database lookup fails. The library checks the token again with `GET /bots/@me`.
 3. `BOT_ROOM_ADD` and `BOT_ROOM_REMOVE` go to every shard. `GET /bots/@me/rooms` returns the rooms of all shards. The library filters both.
 4. `BOT_ROOM_ADD` and `BOT_ROOM_REMOVE` are not replayed. The library finds these changes when it loads the rooms again.
-5. `DM_MESSAGE_UPDATE` and `DM_MESSAGE_DELETE` are not in the event-to-intent map. Bots probably never receive them. Check this before milestone 5.
-6. No bot route returns one member by ID. This affects `fetch_member`. For one message, the library uses `GET /lanes/:id/messages?around=<id>&limit=1`.
+5. `DM_MESSAGE_UPDATE` and `DM_MESSAGE_DELETE` are not in the event-to-intent map. The server code confirms that bots never receive them.
+6. No bot route returns one member by ID. `fetch_member` uses `GET /rooms/:id/members?search=<id>`. For one message, the library uses `GET /lanes/:id/messages?around=<id>&limit=1`.
 7. The message limit is 5 messages in 5 seconds per bot, not per lane. A bot in many rooms reaches it quickly.
 8. The Socket.IO gateway route gives no recommended shard count.
 9. Interactions, voice, presence and direct message events are not replayed.
@@ -187,8 +203,21 @@ We found these in the server code. Only gap 17 has a fix.
 27. `INTERACTION_CREATE` does not say that a command was used in a thread.
 28. Veiled accepts `nsfw`, `contexts`, `integration_types` and localizations for commands but does not use them.
 29. Command interactions have numeric IDs and component interactions have UUIDs.
-30. **No bot can send a second message after a command.** `POST /interactions/commands/:id/followups` always answers 410 with "The initial interaction acknowledgement deadline has passed." `botCommandResponseRoutes.ts` creates the follow-up without `acknowledgementDeadline`, and `isBotCommandAcknowledgementOpen` reads the missing value as expired. Use `send_message` once, or edit the answer. The first `followup.send()` after `defer()` works, because it completes the deferral. In the live test, follow-ups worked for a menu and a form on a public message.
+30. **No bot can send a second message after a command.** `POST /interactions/commands/:id/followups` always answers 410 with "The initial interaction acknowledgement deadline has passed." `botCommandResponseRoutes.ts` creates the follow-up without `acknowledgementDeadline`, and `isBotCommandAcknowledgementOpen` reads the missing value as expired. Use `send_message` once, or edit the answer. The first `followup.send()` after `defer()` works, because it completes the deferral. In the live test, follow-ups worked for a menu and a form on a public message. **A fix exists** in the working copy of the server. It is tested but not committed and not deployed.
 31. The web client does not request autocomplete. The API route works. The web client shows no suggestions, and the user writes the options as text in their order.
+32. A bot cannot create a thread without a message.
+33. The list of bans has only the order newest first. There is no route for one ban.
+34. A component in a direct message accepts only private follow-ups. Slash commands do not work in direct messages.
+35. A bot cannot show typing in a direct message, and the answer to an edit there has no author.
+36. The tags of an existing forum post cannot change.
+37. A bot cannot load one message of a thread. The history of a thread is oldest first only.
+38. **A ban sends no `MEMBER_LEAVE`.** The library removes the member after `MEMBER_BAN`. That event needs the `moderation` intent. Without it, a banned member stays in the cache until the next reconnect.
+39. `THREAD_MEMBER_ADD` and `THREAD_MEMBER_REMOVE` arrive twice for a public thread. One copy has no event ID.
+40. Direct messages and webhook messages accept no `allowed_mentions`.
+41. A bot can cancel a scheduled event but cannot delete it or set its cover.
+42. The first presence events arrive after the connection. `on_presence_update` can run at the start without a real change.
+
+We found gaps 32 to 42 in the server code. No live test confirmed them.
 
 Observations about veiled.js:
 
@@ -198,7 +227,7 @@ Observations about veiled.js:
 
 ## Open questions
 
-1. Can the server return one member by ID before milestone 5?
+1. Can the server return one member by ID (gap 6)?
 2. Can the server replay new messages (gap 10)?
 3. Can `GET /bots/@me` return the owner ID (gap 18)?
 4. Can a bot read lane permissions without `manage_lanes` (gap 19)?

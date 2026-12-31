@@ -7,7 +7,7 @@ from typing import Any, ClassVar
 from ..components import SelectOption, present
 from ..emoji import PartialEmoji
 from ..enums import ComponentType
-from ..lane import LANE_TYPE_NUMBERS, LaneType
+from ..lane_type import LANE_TYPE_NUMBERS, LaneType
 from ..object import Object
 from ..payload import Payload
 from ..role import Role
@@ -140,7 +140,7 @@ class _EntitySelect(BaseSelect[V_co]):
 
 
 class UserSelect(_EntitySelect[V_co]):
-    """A menu of the members of the room. ``values`` holds :class:`veiled.User` objects."""
+    """A menu of the members of the room. ``values`` holds members, or users if a member is unknown."""
 
     type = ComponentType.user_select
     _default_type = "user"

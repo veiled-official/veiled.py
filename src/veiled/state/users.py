@@ -43,6 +43,10 @@ class UserStore:
             self._users.popitem(last=False)
         return user
 
+    def store_public(self, data: Payload) -> User:
+        """Store a user in the format of interactions, with ``global_name`` and ``bot``."""
+        return self.store({**data, "displayName": data.get("global_name"), "isBot": data.get("bot") is True})
+
     async def fetch(self, user_id: int) -> User:
         body = await self._state.http.request(Route("GET", "/users/{user_id}", user_id=user_id))
         return self.store(body if isinstance(body, dict) else {})

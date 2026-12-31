@@ -74,10 +74,12 @@ async def test_reply_in_a_thread_stays_in_the_thread(server: FakeVeiled, lane: v
     message = await lane.send("hi")
     assert isinstance(message.lane, veiled.PartialMessageable)
     assert (message.lane.id, message.lane.lane_id, message.room) == (77, LANE_ID, lane.room)
+    server.reply("GET /threads/77/messages", {"messages": []})
+    assert [item async for item in message.lane.history()] == []
     await message.reply("yes")
     assert sent(server) == {"content": "yes", "replyToId": str(MESSAGE_ID), "threadId": "77"}
-    with pytest.raises(veiled.UnsupportedFeature, match="history"):
-        await anext(message.lane.history())
+    with pytest.raises(veiled.UnsupportedFeature, match="typing"):
+        message.lane.typing()
 
 
 async def test_send_files(server: FakeVeiled, lane: veiled.TextLane, tmp_path: Path) -> None:

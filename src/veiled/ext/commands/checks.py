@@ -24,6 +24,7 @@ from .errors import (
     NoPrivateMessage,
     NotOwner,
     NSFWLaneRequired,
+    PrivateMessageOnly,
 )
 from .hooks import InvokeHooks
 
@@ -40,6 +41,7 @@ __all__ = (
     "check",
     "check_any",
     "cooldown",
+    "dm_only",
     "dynamic_cooldown",
     "has_any_role",
     "has_permissions",
@@ -101,6 +103,17 @@ def room_only() -> Check:
 
     def predicate(ctx: Context[Any]) -> bool:
         _require_room(ctx)
+        return True
+
+    return check(predicate)
+
+
+def dm_only() -> Check:
+    """Refuse the command in a room."""
+
+    def predicate(ctx: Context[Any]) -> bool:
+        if ctx.room is not None:
+            raise PrivateMessageOnly
         return True
 
     return check(predicate)

@@ -6,7 +6,7 @@ from typing import Any
 from ..components import MediaGalleryItem, SelectOption, emoji_from
 from ..enums import ButtonStyle, SeparatorSpacing
 from ..errors import InvalidData
-from ..lane import LANE_TYPE_NUMBERS
+from ..lane_type import LANE_TYPE_NUMBERS
 from ..object import Object
 from ..payload import Payload, optional_int, optional_str, read_int, read_object, read_objects, read_str
 from .action_row import ActionRow

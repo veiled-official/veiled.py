@@ -51,6 +51,10 @@ class Reaction:
     async def users(self, *, limit: int | None = None, after: Object | None = None) -> AsyncIterator[User]:
         """Iterate over the users who chose the emoji, in order of their IDs."""
         state = self.message._state
+        if self.message.lane._direct:
+            async for user in self._users_of_direct_message(limit, after):
+                yield user
+            return
         route = Route(
             "GET",
             "/messages/{message_id}/reactions/{emoji}",
@@ -69,6 +73,13 @@ class Reaction:
                 return
             cursor = user_ids[-1]
             limit = None if limit is None else limit - size
+
+    async def _users_of_direct_message(self, limit: int | None, after: Object | None) -> AsyncIterator[User]:
+        rows = read_objects(await self.message._request("GET", "/reactions"), "reactions")
+        chosen = {read_id(row, "userId") for row in rows if row.get("emoji") == str(self.emoji)}
+        user_ids = sorted(user_id for user_id in chosen if after is None or user_id > after.id)
+        for user in await self.message._state.users.resolve(user_ids[:limit]):
+            yield user
 
     def __str__(self) -> str:
         return str(self.emoji)

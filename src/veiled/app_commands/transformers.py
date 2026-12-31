@@ -9,6 +9,7 @@ from ..attachment import Attachment
 from ..callables import maybe_await
 from ..enums import AppCommandOptionType
 from ..lane import CategoryLane, ForumLane, Lane, LaneType, StageLane, TextLane, VoiceLane
+from ..member import Member
 from ..messageable import PartialMessageable
 from ..object import Object
 from ..role import Role
@@ -28,7 +29,6 @@ PRIMITIVES: dict[Any, AppCommandOptionType] = {
     bool: AppCommandOptionType.boolean,
 }
 MODELS: dict[Any, AppCommandOptionType] = {
-    User: AppCommandOptionType.user,
     Role: AppCommandOptionType.role,
     Attachment: AppCommandOptionType.attachment,
 }
@@ -140,6 +140,15 @@ class ValueTransformer(Transformer):
         if self._accepts and not isinstance(value, self._accepts):
             raise TransformerError(value, self.type, self)
         return value
+
+
+class MemberTransformer(ValueTransformer):
+    """Passes a member on. It loads a member that is not in the cache."""
+
+    async def transform(self, interaction: Interaction[Any], value: Any, /) -> Any:
+        if not isinstance(value, Member) and isinstance(value, Object) and interaction.room is not None:
+            value = await interaction.room.fetch_member(value.id)
+        return await super().transform(interaction, value)
 
 
 class MappedTransformer(ValueTransformer):
@@ -268,14 +277,16 @@ def _from_enum(cls: type[Enum]) -> Transformer:
 def _from_models(kinds: tuple[Any, ...]) -> Transformer | None:
     if not all(isinstance(kind, type) for kind in kinds):
         return None
-    if len(kinds) == 1 and kinds[0] in PRIMITIVES:
-        return ValueTransformer(PRIMITIVES[kinds[0]])
-    if len(kinds) == 1 and kinds[0] in MODELS:
-        return ValueTransformer(MODELS[kinds[0]], accepts=kinds)
+    if set(kinds) <= {User, Member}:
+        transformer = MemberTransformer if kinds == (Member,) else ValueTransformer
+        return transformer(AppCommandOptionType.user, accepts=kinds)
+    if len(kinds) == 1 and kinds[0] in {**PRIMITIVES, **MODELS}:
+        accepts = kinds if kinds[0] in MODELS else ()
+        return ValueTransformer({**PRIMITIVES, **MODELS}[kinds[0]], accepts=accepts)
     if all(kind in LANES or kind is PartialMessageable for kind in kinds):
         found = [lane_type for kind in kinds for lane_type in LANES.get(kind, [])]
         every = Lane in kinds or PartialMessageable in kinds
         return ValueTransformer(AppCommandOptionType.lane, lane_types=[] if every else found, accepts=kinds)
-    if set(kinds) in ({User, Role}, {User, Role, Object}):
+    if Role in kinds and set(kinds) <= {User, Member, Role, Object} and len(kinds) > 1:
         return ValueTransformer(AppCommandOptionType.mentionable, accepts=kinds)
     return None

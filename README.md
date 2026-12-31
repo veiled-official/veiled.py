@@ -2,7 +2,7 @@
 
 A Python library for Veiled bots. The API follows discord.py and uses Veiled names: `Room`, `Lane` and `Role`.
 
-This is an alpha. It connects a bot, caches its rooms, sends and receives messages, and runs text commands, slash commands, buttons, forms and background loops. [PLAN.md](PLAN.md) lists what comes next.
+This is an alpha. It connects a bot, caches its rooms, sends and receives messages, runs text commands, slash commands, buttons, forms and background loops, and manages members, roles, lanes, threads and invites. [PLAN.md](PLAN.md) lists what comes next.
 
 The library needs Python 3.11 or later. It is not on PyPI yet. To install it from a checkout:
 
@@ -148,6 +148,54 @@ client.run(os.environ["VEILED_BOT_TOKEN"])
 Answer within 3 seconds, or call `interaction.response.defer()` first. A deferral fixes whether the next message is private. Veiled currently refuses more messages after a slash command (error 410), so edit the answer instead. Veiled cannot limit the mentions in an answer, so do not repeat user text in a public answer without a check.
 
 `commands.Bot` has a tree in `bot.tree`. `@bot.hybrid_command()` creates a text command and a slash command together.
+
+## Room management
+
+```python
+import datetime
+import os
+
+import veiled
+from veiled.ext import commands
+
+intents = veiled.Intents.default()
+intents.members = True
+intents.message_content = True
+bot = commands.Bot("!", intents=intents)
+
+
+@bot.event
+async def on_member_join(member):
+    await member.send(f"Welcome to {member.room.name}!")
+
+
+@bot.command()
+@commands.room_only()
+@commands.has_room_permissions(moderate_members=True)
+async def mute(ctx, member: veiled.Member, minutes: int):
+    """Stop a member from writing."""
+    await member.timeout(datetime.timedelta(minutes=minutes), reason=f"By {ctx.author}")
+
+
+@bot.command()
+@commands.room_only()
+@commands.has_room_permissions(manage_lanes=True)
+async def private(ctx, name: str, role: veiled.Role):
+    """Create a lane for one role."""
+    overwrites = {
+        ctx.room.default_role: veiled.PermissionOverwrite(view_lanes=False),
+        role: veiled.PermissionOverwrite(view_lanes=True),
+    }
+    lane = await ctx.room.create_text_lane(name, overwrites=overwrites)
+    await ctx.send(lane.mention)
+
+
+bot.run(os.environ["VEILED_BOT_TOKEN"])
+```
+
+`room.members` and the member events need the `members` intent. Veiled must approve it for your application. Without it, `message.author` is a `User`, and `room.fetch_member()` still works. With it, the client loads every member of every room at the start.
+
+`webhook.url` is a secret. Everyone who has it can send messages. Veiled shows it only for a new webhook and after `webhook.reset_url()`.
 
 ## Development
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..lane import Lane, create_lane
+from ..member import read_member
 from ..payload import Payload, read_id
 from ..role import Role
 from ..room import Room
@@ -15,6 +16,7 @@ class RoomSnapshot:
     data: Payload
     lanes: list[Payload]
     roles: list[Payload]
+    members: list[Payload]
 
 
 class RoomCache:
@@ -42,10 +44,12 @@ class RoomCache:
                 *self.update(room, snapshot.data),
                 *self.sync_roles(room, snapshot.roles),
                 *self.sync_lanes(room, snapshot.lanes),
+                *self.sync_members(room, snapshot.members),
             ]
         room = Room(self._state, snapshot.data, shard_id=self._shard_id)
         self.sync_roles(room, snapshot.roles)
         self.sync_lanes(room, snapshot.lanes)
+        self.sync_members(room, snapshot.members)
         self.rooms[room.id] = room
         return [("room_join", (room,))]
 
@@ -62,3 +66,23 @@ class RoomCache:
 
     def sync_roles(self, room: Room, received: list[Payload]) -> list[Emission]:
         return sync_items("role", room._roles, received, lambda data: Role(room, data))
+
+    def sync_members(self, room: Room, received: list[Payload]) -> list[Emission]:
+        emissions: list[Emission] = []
+        gone = dict(room._members)
+        for member in (read_member(room, row) for row in received):
+            current = gone.pop(member.id, None)
+            if current is None:
+                room._members[member.id] = member
+                emissions.append(("member_join", (member,)))
+                continue
+            current._copy_user(member)
+            before = current._change(
+                nick=member.nick, _role_ids=member._role_ids, timed_out_until=member.timed_out_until
+            )
+            if before:
+                emissions.append(("member_update", (before, current)))
+        for member in gone.values():
+            del room._members[member.id]
+            emissions.append(("member_remove", (member,)))
+        return emissions

@@ -73,10 +73,8 @@ class ResolvedData:
     async def user(self, user_id: int) -> User | Object:
         data = self._entry("users", user_id)
         if data is not None and "bot" in data:
-            return self._state.users.store(
-                {**data, "displayName": data.get("global_name"), "isBot": data["bot"]}
-            )
-        users = await self._state.users.resolve([user_id])
+            self._state.users.store_public(data)
+        users = await self._state.resolve_users(self._interaction.room, [user_id])
         return users[0] if users else Object(user_id)
 
     def role(self, role_id: int) -> Role | Object:

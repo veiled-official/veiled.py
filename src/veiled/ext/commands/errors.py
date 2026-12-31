@@ -18,6 +18,7 @@ __all__ = (
     "BadColorArgument",
     "BadColourArgument",
     "BadFlagArgument",
+    "BadInviteArgument",
     "BadLiteralArgument",
     "BadUnionArgument",
     "BotMissingAnyRole",
@@ -43,6 +44,7 @@ __all__ = (
     "InvalidEndOfQuotedStringError",
     "LaneNotFound",
     "MaxConcurrencyReached",
+    "MemberNotFound",
     "MessageNotFound",
     "MissingAnyRole",
     "MissingFlagArgument",
@@ -57,9 +59,11 @@ __all__ = (
     "NotOwner",
     "ObjectNotFound",
     "PartialEmojiConversionFailure",
+    "PrivateMessageOnly",
     "RangeError",
     "RoleNotFound",
     "RoomNotFound",
+    "ThreadNotFound",
     "TooManyArguments",
     "TooManyFlags",
     "UnexpectedQuoteError",
@@ -255,6 +259,24 @@ class ObjectNotFound(_NotFoundArgument):
     _text = "{!r} does not follow a valid ID or mention format."
 
 
+class BadInviteArgument(_NotFoundArgument):
+    """The invite does not exist or expired."""
+
+    _text = "Invite {!r} is invalid or expired."
+
+
+class MemberNotFound(_NotFoundArgument):
+    """No member of the room matches the argument."""
+
+    _text = "Member {!r} not found."
+
+
+class ThreadNotFound(_NotFoundArgument):
+    """No thread of the room matches the argument."""
+
+    _text = "Thread {!r} not found."
+
+
 class UserNotFound(_NotFoundArgument):
     """No user matches the argument."""
 
@@ -363,6 +385,13 @@ class NoPrivateMessage(CheckFailure):
 
     def __init__(self, message: str | None = None) -> None:
         super().__init__(message or "This command cannot be used in private messages.")
+
+
+class PrivateMessageOnly(CheckFailure):
+    """The command works only in a direct message."""
+
+    def __init__(self, message: str | None = None) -> None:
+        super().__init__(message or "This command can only be used in private messages.")
 
 
 class NotOwner(CheckFailure):

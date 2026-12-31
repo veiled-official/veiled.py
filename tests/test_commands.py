@@ -259,7 +259,7 @@ async def test_listeners_and_event_names(bot: CommandBot) -> None:
     await asyncio.sleep(0)
     assert seen == [1, 10, 20]
     with pytest.raises(veiled.UnsupportedFeature):
-        bot.add_listener(first, "on_member_join")
+        bot.add_listener(first, "on_poll_vote_add")
     with pytest.raises(veiled.ClientException, match="on_"):
         bot.add_listener(first)
 
@@ -276,7 +276,7 @@ def test_missing_names_explain_themselves() -> None:
     with pytest.raises(AttributeError, match="room_only"):
         commands.guild_only  # noqa: B018
     with pytest.raises(AttributeError, match="does not support"):
-        commands.MemberConverter  # noqa: B018
+        commands.EmojiConverter  # noqa: B018
 
 
 async def test_a_command_can_wait_for_the_next_message(server: FakeVeiled) -> None:

@@ -8,6 +8,7 @@ from .payload import Payload
 if TYPE_CHECKING:
     from .emoji import PartialEmoji
     from .message import Message
+    from .thread import Thread
 
 __all__ = (
     "RawBulkMessageDeleteEvent",
@@ -16,6 +17,8 @@ __all__ = (
     "RawReactionActionEvent",
     "RawReactionClearEmojiEvent",
     "RawReactionClearEvent",
+    "RawThreadDeleteEvent",
+    "RawThreadUpdateEvent",
 )
 
 
@@ -80,3 +83,24 @@ class RawReactionClearEmojiEvent:
     lane_id: int
     room_id: int | None
     emoji: PartialEmoji
+
+
+@dataclass(frozen=True, slots=True)
+class RawThreadUpdateEvent:
+    """A changed thread. This event also arrives for a thread that was not in the cache."""
+
+    thread_id: int
+    parent_id: int
+    room_id: int
+    thread: Thread
+    data: Payload = field(repr=False)
+
+
+@dataclass(frozen=True, slots=True)
+class RawThreadDeleteEvent:
+    """A deleted thread. ``thread`` is ``None`` if it was not in the cache."""
+
+    thread_id: int
+    parent_id: int
+    room_id: int
+    thread: Thread | None

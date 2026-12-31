@@ -14,18 +14,22 @@ from .application import AppInfo
 from .dispatcher import EventDispatcher, Handler
 from .errors import ClientException
 from .events import assert_supported_event
-from .http import HTTPClient, normalize_token
+from .http import HTTPClient, Route, normalize_token
 from .intents import Intents
+from .invite import Invite
 from .lane import Lane
+from .member import Status
 from .mentions import AllowedMentions
 from .message import Message
-from .payload import read_object
+from .payload import optional_id, read_object
+from .presence import Activity, presence_body
 from .room import Room
 from .session import Session, fetch_identity
 from .sharding import Shard
 from .state import ConnectionState, InteractionEvents, RoomCache
 from .user import ClientUser, User
 from .utils import MISSING
+from .webhook import Webhook
 
 if TYPE_CHECKING:
     from .ui.dynamic import DynamicItem
@@ -165,6 +169,27 @@ class Client:
     async def fetch_user(self, id: int, /) -> User:
         """Load a user. An unknown ID raises :exc:`NotFound`."""
         return await self._state.users.fetch(id)
+
+    async def fetch_invite(self, code: str, /) -> Invite:
+        """Load an invite by its code or its address."""
+        route = Route("GET", "/invites/{code}", code=code.rstrip("/").rpartition("/")[2])
+        data = read_object(await self._http.request(route), "invite")
+        details = data.get("Room")
+        room_id = optional_id(details, "id") if isinstance(details, dict) else None
+        return Invite(self._state, data, self.get_room(room_id or 0))
+
+    async def fetch_webhook(self, id: int, /) -> Webhook:
+        """Load a webhook. The bot needs the ``manage_webhooks`` permission."""
+        answer = await self._http.request(Route("GET", "/webhooks/{webhook_id}", webhook_id=id))
+        data = read_object(answer, "webhook")
+        lane = self.get_lane(optional_id(data, "laneId") or 0)
+        return Webhook(self._state, data, room=lane.room if lane else None)
+
+    async def change_presence(
+        self, *, activity: Activity | None = None, status: Status | None = None
+    ) -> None:
+        """Change the status and the activity of the bot. An option that you leave out goes to its default."""
+        await self._http.request(Route("PATCH", "/bots/@me/presence"), json=presence_body(activity, status))
 
     @property
     def persistent_views(self) -> Sequence[MessageView]:

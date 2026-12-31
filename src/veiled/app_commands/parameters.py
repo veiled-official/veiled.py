@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any, get_origin
 
 from ..callables import Callback, call_bound, is_method, read_signature
 from ..enums import AppCommandOptionType
-from ..lane import LANE_TYPE_NUMBERS, LaneType
+from ..lane_type import LANE_TYPE_NUMBERS, LaneType
 from ..payload import Payload
 from .choice import Choice
 from .names import check_description, check_name

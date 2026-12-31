@@ -23,7 +23,6 @@ from .support.interactions import (
     COMMAND_ID,
     MARA_USER,
     InteractionClient,
-    interaction_payload,
     option,
 )
 
@@ -395,15 +394,3 @@ async def test_names_are_unique_and_limited(server: FakeVeiled) -> None:
         client.tree.add_command(app_commands.ContextMenu(name="Menu 15", callback=menu))
     with pytest.raises(veiled.ClientException, match="already has"):
         app_commands.CommandTree(client)
-
-
-async def test_direct_messages_are_not_handled_yet(
-    server: FakeVeiled, caplog: pytest.LogCaptureFixture
-) -> None:
-    client = InteractionClient(server)
-    async with running(client):
-        payload = interaction_payload(2, {"name": "x", "type": 1}, guild_id=None)
-        await client.server.emit("INTERACTION_CREATE", payload)
-        await client.use("missing")
-    assert "only in rooms" in caplog.text
-    assert len(client.failures) == 1

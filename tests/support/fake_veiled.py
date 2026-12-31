@@ -72,6 +72,40 @@ def role_data(role_id: int = ROLE_ID, name: str = "@everyone", **extra: Any) -> 
     }
 
 
+def member_data(user: dict[str, Any] = MARA, *roles: int, **extra: Any) -> dict[str, Any]:
+    return {
+        "id": "1",
+        "roomId": str(ROOM_ID),
+        "userId": user["id"],
+        "nickname": None,
+        "joinedAt": CREATED_AT,
+        "User": user,
+        "roles": [{"roleId": str(role_id)} for role_id in roles],
+        **extra,
+    }
+
+
+def thread_data(thread_id: int, name: str = "Ideas", **extra: Any) -> dict[str, Any]:
+    return {
+        "id": str(thread_id),
+        "name": name,
+        "laneId": str(LANE_ID),
+        "ownerId": str(MARA_ID),
+        "starterMessageId": str(snowflake(50)),
+        "isPrivate": False,
+        "isArchived": False,
+        "isLocked": False,
+        "isPinned": False,
+        "autoArchiveDuration": 86400,
+        "slowmode": 0,
+        "messageCount": 1,
+        "memberCount": 1,
+        "createdAt": CREATED_AT,
+        "Lane": {"id": str(LANE_ID), "name": "general", "roomId": str(ROOM_ID)},
+        **extra,
+    }
+
+
 def message_data(message_id: int, content: str = "hi", **extra: Any) -> dict[str, Any]:
     return {
         "id": str(message_id),

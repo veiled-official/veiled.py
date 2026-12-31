@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator, Callable, Iterable, Sequence
 from typing import TYPE_CHECKING
 
 from .errors import ClientException, IncompleteUpload, NotFound, UnsupportedFeature
-from .history import HistoryQuery, HistoryReader
+from .history import HistoryQuery, HistoryReader, ThreadHistoryReader
 from .http import Route
 from .mentions import AllowedMentions
 from .object import Object
@@ -43,6 +43,15 @@ class Messageable:
     def _thread_id(self) -> int | None:
         return None
 
+    @property
+    def _direct(self) -> bool:
+        return False
+
+    @property
+    def _target(self) -> Messageable:
+        """The place that owns the messages. The context of a command sends to its lane."""
+        return self
+
     async def send(
         self,
         content: object = None,
@@ -64,18 +73,19 @@ class Messageable:
         without some of its files, this method raises :exc:`IncompleteUpload`. ``view`` adds buttons, menus
         or a layout.
         """
+        if self._direct and (allowed_mentions is not None or mention_author is not None):
+            raise UnsupportedFeature("Veiled has no allowed_mentions and mention_author in direct messages.")
         all_embeds, all_files = one_or_many("embed", embed, embeds), one_or_many("file", file, files)
         body = await message_body(self._state.http, content, all_embeds, all_files, view)
-        mentions = self._state.resolve_mentions(allowed_mentions, mention_author)
-        if mentions is not None:
+        if mentions := self._resolve_mentions(allowed_mentions, mention_author):
             body["allowed_mentions"] = mentions.to_dict()
         if reference is not None:
             body["replyToId"] = str(_message_id(reference))
         if self._thread_id is not None:
             body["threadId"] = str(self._thread_id)
-        route = Route("POST", "/lanes/{lane_id}/messages", lane_id=self._lane_id)
+        route = self._route("POST", "/messages")
         data, failures = read_sent(await self._state.http.request(route, json=body))
-        message = await self._state.create_message(self, data)
+        message = await self._state.create_message(self._target, data)
         self._state.views.watch(view, message.id)
         if delete_after is not None:
             await message.delete(delay=delete_after)
@@ -86,19 +96,20 @@ class Messageable:
     def typing(self) -> Typing:
         """Show that the bot types. Use it with ``async with``, or await it for one short indicator."""
         self._refuse_in_thread("typing")
+        self._refuse_in_direct_message("typing")
         return Typing(self._state.http, self._lane_id)
 
     def get_partial_message(self, message_id: int, /) -> PartialMessage:
         """Return an object that can edit, delete or react to a message without loading it."""
-        return self._state.create_partial_message(self, message_id)
+        return self._state.create_partial_message(self._target, message_id)
 
     async def fetch_message(self, id: int, /) -> Message:
         """Load one message. An unknown ID raises :exc:`NotFound`."""
-        route = Route("GET", "/lanes/{lane_id}/messages", lane_id=self._lane_id)
+        route = self._route("GET", "/messages")
         body = await self._state.http.request(route, query={"around": id, "limit": 1})
         for data in read_objects(body, "messages"):
             if read_id(data, "id") == id:
-                return await self._state.create_message(self, data)
+                return await self._state.create_message(self._target, data)
         raise NotFound(404, f"Veiled did not return the message {id}.")
 
     async def history(
@@ -113,17 +124,17 @@ class Messageable:
         """Iterate over the messages of the lane, newest first, or oldest first with ``after``.
 
         ``before``, ``after`` and ``around`` take a message that still exists. Messages in threads are left
-        out. ``limit=None`` reads everything.
+        out. ``limit=None`` reads everything. A thread has no ``around``, and Veiled sends its oldest
+        messages first. Without ``after`` or ``oldest_first=True``, this method reads the whole thread.
         """
-        self._refuse_in_thread("history")
         query = HistoryQuery(limit, before, after, around, oldest_first)
-        async for data in HistoryReader(self._state.http, self._lane_id, query).read():
-            yield await self._state.create_message(self, data)
+        async for data in self._history_reader(query).read():
+            yield await self._state.create_message(self._target, data)
 
     async def pins(self, *, limit: int | None = 50) -> AsyncIterator[Message]:
         """Iterate over the pinned messages, latest pin first."""
         self._refuse_in_thread("pins")
-        route = Route("GET", "/lanes/{lane_id}/pins", lane_id=self._lane_id)
+        route = self._route("GET", "/pins")
         before: str | None = None
         while limit is None or limit > 0:
             size = PINS_PAGE_SIZE if limit is None else min(limit, PINS_PAGE_SIZE)
@@ -133,7 +144,7 @@ class Messageable:
             body = await self._state.http.request(route, query=query)
             rows = read_objects(body, "messages")
             for data in rows:
-                yield await self._state.create_message(self, data)
+                yield await self._state.create_message(self._target, data)
             if not rows or not isinstance(body, dict) or body.get("hasMore") is not True:
                 return
             before = read_str(rows[-1], "pinnedAt")
@@ -141,11 +152,12 @@ class Messageable:
 
     async def delete_messages(self, messages: Iterable[Object]) -> None:
         """Delete up to 100 messages with one request."""
+        self._refuse_in_direct_message("delete_messages")
         ids = list(dict.fromkeys(str(message.id) for message in messages))
         if len(ids) > BULK_DELETE_LIMIT:
             raise ClientException(f"Pass at most {BULK_DELETE_LIMIT} messages.")
         if ids:
-            route = Route("DELETE", "/lanes/{lane_id}/messages/bulk", lane_id=self._lane_id)
+            route = self._route("DELETE", "/messages/bulk")
             await self._state.http.request(route, json={"messageIds": ids})
 
     async def purge(
@@ -159,6 +171,7 @@ class Messageable:
         oldest_first: bool | None = None,
     ) -> list[Message]:
         """Delete the messages that pass ``check`` and return them. ``limit`` counts the searched messages."""
+        self._refuse_in_direct_message("purge")
         found = [
             message
             async for message in self.history(
@@ -170,9 +183,30 @@ class Messageable:
             await self.delete_messages(found[start : start + BULK_DELETE_LIMIT])
         return found
 
+    def _route(self, method: str, path: str) -> Route:
+        base = "/dms/{lane_id}" if self._direct else "/lanes/{lane_id}"
+        return Route(method, base + path, lane_id=self._lane_id)
+
+    def _history_reader(self, query: HistoryQuery) -> HistoryReader | ThreadHistoryReader:
+        if self._thread_id is not None:
+            return ThreadHistoryReader(self._state.http, self._thread_id, query)
+        return HistoryReader(self._state.http, self._route("GET", "/messages"), query, direct=self._direct)
+
+    def _resolve_mentions(
+        self, given: AllowedMentions | None, mention_author: bool | None
+    ) -> AllowedMentions | None:
+        if self._direct:
+            self._state.warn_about_mentions()
+            return None
+        return self._state.resolve_mentions(given, mention_author)
+
     def _refuse_in_thread(self, name: str) -> None:
         if self._thread_id is not None:
             raise UnsupportedFeature(f"This version of veiled.py does not support {name} in a thread.")
+
+    def _refuse_in_direct_message(self, name: str) -> None:
+        if self._direct:
+            raise UnsupportedFeature(f"Veiled does not support {name} in a direct message.")
 
 
 class PartialMessageable(Messageable, Object):

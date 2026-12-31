@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, TypeAlias
 
 from ..enums import InteractionResponseType
-from ..errors import ClientException, IncompleteUpload, InteractionResponded
+from ..errors import ClientException, IncompleteUpload, InteractionResponded, UnsupportedFeature
 from ..message import Message, PartialMessage
 from ..outgoing import edit_body, message_body, one_or_many, read_failures
 from ..payload import Payload, read_id, read_object, read_str
@@ -89,6 +89,11 @@ class Exchange:
                 if self.type is ResponseType.deferred_lane_message:
                     self.original = message
                 return await self._finish(message, failures, options)
+        if not ephemeral and self._interaction.lane._direct:
+            raise UnsupportedFeature(
+                "In a direct message, Veiled takes only private follow-ups. Pass ephemeral=True, or send a "
+                "normal message with interaction.lane.send()."
+            )
         draft = await self._draft(**options)
         answer = await self._endpoint.follow_up({**draft, "ephemeral": ephemeral})
         endpoint = self._endpoint.sibling(read_str(answer, "interactionId")) if ephemeral else self._endpoint

@@ -89,6 +89,14 @@ class Context(Messageable, Generic[BotT]):
         return self.message.room
 
     @property
+    def _direct(self) -> bool:
+        return self.lane._direct
+
+    @property
+    def _target(self) -> Messageable:
+        return self.lane
+
+    @property
     def valid(self) -> bool:
         """Whether the message starts a command."""
         return self.prefix is not None and self.command is not None

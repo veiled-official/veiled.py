@@ -67,7 +67,7 @@ class Interaction(Generic[ClientT]):
         self.command_failed = False
         self.command: Command | ContextMenu | None = None
         self.namespace: Namespace | None = None
-        endpoint = Endpoint(state.http, self.id, command=self._uses_command_routes())
+        endpoint = Endpoint(state.http, self.id, kind=self._route_kind())
         self._exchange = Exchange(self, endpoint)
         self.response = InteractionResponse(self, self._exchange)
         self.followup = Followup(self, self._exchange, endpoint)
@@ -75,7 +75,7 @@ class Interaction(Generic[ClientT]):
 
     @property
     def room(self) -> Room | None:
-        """The room of the interaction."""
+        """The room of the interaction. A direct message has none."""
         return self.lane._room
 
     @property
@@ -141,11 +141,15 @@ class Interaction(Generic[ClientT]):
             self._loaded[route.path] = await self._state.http.request(route)
         return self._loaded[route.path]
 
-    def _uses_command_routes(self) -> bool:
+    def _route_kind(self) -> str:
         route = self._payload.get("callback_route")
+        if route == "dm_component":
+            return "dm_component"
         if self.type is InteractionType.component:
-            return route == "command"
-        return not (self.type is InteractionType.modal_submit and route == "component")
+            return "command" if route == "command" else "component"
+        return (
+            "component" if self.type is InteractionType.modal_submit and route == "component" else "command"
+        )
 
     def __repr__(self) -> str:
         return f"<Interaction id={self.id!r} type={self.type.name} user={self.user!r}>"

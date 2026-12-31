@@ -49,7 +49,7 @@ class ReactionEvents:
         apply = message._add_reaction if change == "add" else message._remove_reaction
         reaction = apply(emoji, user_id)
         if reaction is not None:
-            users = await self._state.users.resolve([user_id])
+            users = await self._state.resolve_users(lane._room, [user_id])
             emissions += [(f"reaction_{change}", (reaction, user)) for user in users]
         return emissions
 

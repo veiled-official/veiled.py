@@ -8,6 +8,7 @@ from ..enums import InteractionType
 from ..interactions import EphemeralMessage, Interaction
 from ..interactions.endpoint import Endpoint
 from ..interactions.resolved import ResolvedData
+from ..member import Member
 from ..message import Message, PartialMessage
 from ..messageable import Messageable, PartialMessageable
 from ..payload import Payload, read_id, read_int, read_object, read_objects, read_str
@@ -18,10 +19,13 @@ from .sync import Emission
 if TYPE_CHECKING:
     from ..app_commands.tree import CommandTree
     from ..client import Client
+    from ..room import Room
+    from ..user import User
 
 _log = logging.getLogger(__name__)
 
 EPHEMERAL = 1 << 6
+DIRECT_PREFIX = "dm-private-"
 
 
 class InteractionEvents:
@@ -32,13 +36,9 @@ class InteractionEvents:
         self._state = state
         self._cache = cache
         self._tasks: set[asyncio.Task[None]] = set()
-        self._warned_about_direct_messages = False
         self.tree: CommandTree[Any] | None = None
 
     def receive(self, payload: Payload) -> list[Emission]:
-        if payload.get("guild_id") is None:
-            self._warn_about_direct_messages()
-            return []
         interaction = self._create(payload)
         task = asyncio.create_task(self._handle(interaction), name=f"veiled: interaction {interaction.id}")
         self._tasks.add(task)
@@ -73,23 +73,23 @@ class InteractionEvents:
         await self._state.views.dispatch_modal(interaction, read_str(data, "custom_id"), inputs)
 
     def _create(self, payload: Payload) -> Interaction[Any]:
-        lane = self._find_lane(payload)
+        user = self._state.users.store_public(read_object(payload, "user"))
+        lane = self._find_lane(payload, user)
         source = payload.get("message")
         message = self._read_message(lane, source) if isinstance(source, dict) else None
-        user = read_object(payload, "user")
         return Interaction(
             state=self._state,
             client=self._client,
             payload=payload,
             lane=lane if message is None else message.lane,
-            user=self._state.users.store(
-                {**user, "displayName": user.get("global_name"), "isBot": user.get("bot") is True}
-            ),
+            user=_read_member(lane._room, user, payload.get("member")),
             message=message,
         )
 
-    def _find_lane(self, payload: Payload) -> Messageable:
+    def _find_lane(self, payload: Payload, user: User) -> Messageable:
         lane_id = read_id(payload, "channel_id")
+        if payload.get("guild_id") is None:
+            return self._state.direct_messages.get_or_create(lane_id, user)
         lane = self._cache.get_lane(lane_id)
         if isinstance(lane, Messageable):
             return lane
@@ -97,17 +97,21 @@ class InteractionEvents:
         return PartialMessageable(self._state, lane_id=lane_id, room=room)
 
     def _read_message(self, lane: Messageable, data: Payload) -> Message | PartialMessage | EphemeralMessage:
-        message_id = read_str(data, "id")
+        message_id = read_str(data, "id").removeprefix(DIRECT_PREFIX)
+        if lane._direct and read_str(data, "id") != message_id:
+            endpoint = Endpoint(self._state.http, message_id, kind="dm_component")
+            return EphemeralMessage(self._state, lane, endpoint, data)
         if read_int(data, "flags") & EPHEMERAL or not message_id.isdigit():
-            endpoint = Endpoint(self._state.http, message_id, command=message_id.isdigit())
+            kind = "command" if message_id.isdigit() else "component"
+            endpoint = Endpoint(self._state.http, message_id, kind=kind)
             return EphemeralMessage(self._state, lane, endpoint, data)
         cached = self._state.messages.get(int(message_id))
         return cached or self._state.create_partial_message(lane, int(message_id))
 
-    def _warn_about_direct_messages(self) -> None:
-        if not self._warned_about_direct_messages:
-            self._warned_about_direct_messages = True
-            _log.warning(
-                "A user used a command or a component in a direct message. This version of veiled.py handles "
-                "interactions only in rooms. Use on_socket_event for the others."
-            )
+
+def _read_member(room: Room | None, user: User, data: object) -> User:
+    if room is None or not isinstance(data, dict):
+        return user
+    roles = data.get("roles")
+    role_ids = [int(role_id) for role_id in roles] if isinstance(roles, list) else []
+    return room.get_member(user.id) or Member(room, user, nick=data.get("nick"), role_ids=role_ids)

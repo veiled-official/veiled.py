@@ -31,15 +31,7 @@ _RENAMED = {
     "NSFWChannelRequired": "NSFWLaneRequired",
     "TextChannelConverter": "TextLaneConverter",
 }
-_MISSING = frozenset(
-    (
-        "AutoShardedBot",
-        "InviteConverter",
-        "MemberConverter",
-        "ThreadConverter",
-        "dm_only",
-    )
-)
+_MISSING = frozenset(("AutoShardedBot", "EmojiConverter", "RoomStickerConverter", "ScheduledEventConverter"))
 
 
 def __getattr__(name: str) -> Any:

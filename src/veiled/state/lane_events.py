@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from collections import defaultdict
 
+from ..dm import DMLane
 from ..gateway import GatewayEvent
 from ..messageable import Messageable, PartialMessageable
 from ..payload import Payload, optional_id, read_id
@@ -25,15 +26,26 @@ class LaneEvents:
         self._locks: defaultdict[int, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     async def route(self, event: GatewayEvent) -> list[Emission]:
-        action = self._actions.get(event.name)
+        action = self._actions.get(event.name.removeprefix("DM_"))
         if action is None:
             return []
         nested = event.payload.get("message")
         data = {**event.payload, **nested} if isinstance(nested, dict) else event.payload
-        lane_id = read_id(data, "laneId")
+        direct = event.name.startswith("DM_") or data.get("isDM") is True
+        lane_id = read_id(data, "laneId" if data.get("laneId") else "channelId")
         async with self._locks[lane_id]:
+            if direct:
+                return await action(self._find_direct_message(lane_id, data), data)
             lane, changes = await self._find_lane(lane_id, data)
             return [*changes, *await action(lane, data)]
+
+    def _find_direct_message(self, lane_id: int, data: Payload) -> DMLane:
+        author = data.get("author")
+        own = self._state.user
+        if not isinstance(author, dict) or "isBot" not in author or own is None:
+            return self._state.direct_messages.get_or_create(lane_id)
+        user = None if author.get("id") == str(own.id) else self._state.users.store(author)
+        return self._state.direct_messages.get_or_create(lane_id, user)
 
     async def _find_lane(self, lane_id: int, data: Payload) -> tuple[Messageable, list[Emission]]:
         nested = data.get("lane")

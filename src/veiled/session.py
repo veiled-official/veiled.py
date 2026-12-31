@@ -11,9 +11,10 @@ from .errors import ConnectionClosed, GatewayNotFound, HTTPException, LoginFailu
 from .gateway import GatewayConnection, GatewayEvent, GatewayHooks, SocketTransport
 from .gateway.event import Receive
 from .http import HTTPClient, Route
+from .intents import Intents
 from .payload import Payload, read_str
 from .sharding import Shard
-from .state import ConnectionState, EventRouter, InteractionEvents, LaneEvents, RoomCache, RoomLoader
+from .state import ConnectionState, EventRouter, Feed, InteractionEvents, LaneEvents, RoomCache, RoomLoader
 from .state.sync import Emission
 
 _log = logging.getLogger(__name__)
@@ -46,8 +47,10 @@ class Session:
         self._gateway_url = gateway_url
         self._dispatch = dispatch
         self._on_ready = on_ready
-        self._loader = RoomLoader(state.http, cache, shard)
-        self._router = EventRouter(self._loader, LaneEvents(state, cache, self._loader), interactions)
+        self._loader = RoomLoader(state.http, cache, shard, with_members=Intents(intents).members)
+        self._router = EventRouter(
+            self._loader, LaneEvents(state, cache, self._loader), interactions, Feed(state, cache)
+        )
         self._ready = False
         self._missed: list[Emission] = []
 

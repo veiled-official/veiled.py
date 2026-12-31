@@ -5,9 +5,19 @@ from typing import TYPE_CHECKING, TypeVar
 
 from .asset import read_asset
 from .lane import CategoryLane, ForumLane, Lane, StageLane, TextLane, VoiceLane
-from .object import Object
+from .member import Member
 from .payload import Payload, read_id, read_permissions, read_str
 from .role import Role
+from .room_parts import (
+    RoomEvents,
+    RoomInvites,
+    RoomLanes,
+    RoomMembers,
+    RoomModeration,
+    RoomRoles,
+    RoomThreads,
+)
+from .thread import Thread
 
 if TYPE_CHECKING:
     from .state.connection import ConnectionState
@@ -17,7 +27,7 @@ __all__ = ("Room",)
 LaneT = TypeVar("LaneT", bound=Lane)
 
 
-class Room(Object):
+class Room(RoomMembers, RoomModeration, RoomLanes, RoomThreads, RoomRoles, RoomInvites, RoomEvents):
     """A Veiled room that the bot is installed in."""
 
     def __init__(self, state: ConnectionState, data: Payload, *, shard_id: int) -> None:
@@ -26,6 +36,8 @@ class Room(Object):
         self.shard_id = shard_id
         self._lanes: dict[int, Lane] = {}
         self._roles: dict[int, Role] = {}
+        self._members: dict[int, Member] = {}
+        self._threads: dict[int, Thread] = {}
         self._update(data)
 
     def _update(self, data: Payload) -> None:
@@ -35,7 +47,12 @@ class Room(Object):
         self.icon = read_asset(self._state, data, "icon")
         self.banner = read_asset(self._state, data, "banner")
         count = data.get("_count")
-        self.member_count: int | None = count.get("RoomMember") if isinstance(count, dict) else None
+        self._member_count: int | None = count.get("RoomMember") if isinstance(count, dict) else None
+
+    @property
+    def member_count(self) -> int | None:
+        """The number of members. Without the ``members`` intent, it is the number at the last update."""
+        return len(self._members) or self._member_count
 
     @property
     def lanes(self) -> list[Lane]:

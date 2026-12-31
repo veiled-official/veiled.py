@@ -5,6 +5,7 @@ import asyncio
 from ..errors import HTTPException
 from ..http import HTTPClient, Route
 from ..payload import Payload, read_id, read_objects
+from ..room_parts.members import read_member_rows
 from ..sharding import Shard
 from .cache import RoomCache, RoomSnapshot
 from .sync import Emission
@@ -15,10 +16,11 @@ CONCURRENT_ROOMS = 10
 class RoomLoader:
     """Reads rooms from the API into the cache, one change at a time."""
 
-    def __init__(self, http: HTTPClient, cache: RoomCache, shard: Shard) -> None:
+    def __init__(self, http: HTTPClient, cache: RoomCache, shard: Shard, *, with_members: bool) -> None:
         self._http = http
         self._cache = cache
         self._shard = shard
+        self._with_members = with_members
         self._lock = asyncio.Lock()
 
     async def load_all(self) -> list[Emission]:
@@ -74,7 +76,13 @@ class RoomLoader:
         async with slots:
             lanes = await self._fetch(room_id, "lanes")
             roles = await self._fetch(room_id, "roles") if lanes is not None else None
-        return RoomSnapshot(data, lanes, roles) if lanes is not None and roles is not None else None
+            if lanes is None or roles is None:
+                return None
+            members = await self._fetch_members(room_id) if self._with_members else []
+        return RoomSnapshot(data, lanes, roles, members)
+
+    async def _fetch_members(self, room_id: int) -> list[Payload]:
+        return [row async for row in read_member_rows(self._http, room_id)]
 
     async def _fetch(self, room_id: int, kind: str) -> list[Payload] | None:
         try:
