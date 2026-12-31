@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable, Mapping
+from typing import Any
 
 import aiohttp
 from yarl import URL
@@ -13,6 +15,7 @@ from .route import Route
 
 _PYTHON = f"{sys.version_info.major}.{sys.version_info.minor}"
 _USER_AGENT = f"veiled.py/{__version__} Python/{_PYTHON} aiohttp/{aiohttp.__version__}"
+_FILE_TIMEOUT = aiohttp.ClientTimeout(total=300)
 
 
 class HTTPClient:
@@ -26,31 +29,63 @@ class HTTPClient:
         self._headers: dict[str, str] = {}
 
     def open(self, token: str) -> None:
-        self._session = aiohttp.ClientSession(
-            timeout=aiohttp.ClientTimeout(total=self._timeout),
-            cookie_jar=aiohttp.DummyCookieJar(),
-        )
+        self._session = aiohttp.ClientSession(cookie_jar=aiohttp.DummyCookieJar())
         self._headers = {"Authorization": f"Bot {token}", "User-Agent": _USER_AGENT}
 
     async def close(self) -> None:
         if self._session is not None:
             await self._session.close()
 
-    async def request(self, route: Route, *, json: object = None) -> object:
-        return await self._limiter.run(route, lambda: self._attempt(route, json))
+    def resolve_url(self, url: str) -> str:
+        return str(self.api_url.join(URL(url)))
 
-    async def _attempt(self, route: Route, json: object) -> object:
+    async def request(
+        self,
+        route: Route,
+        *,
+        json: object = None,
+        query: Mapping[str, int | str] | None = None,
+        form: Callable[[], aiohttp.FormData] | None = None,
+    ) -> object:
+        url = self.api_url.joinpath("api/v1", route.path.lstrip("/"), encoded=True).update_query(query)
+
+        async def attempt() -> object:
+            if form:
+                return await self._attempt(route, url, {"data": form()})
+            if json is None:
+                return await self._attempt(route, url, {"skip_auto_headers": ("Content-Type",)})
+            return await self._attempt(route, url, {"json": json})
+
+        return await self._limiter.run(route, attempt)
+
+    async def download(self, url: str) -> bytes:
+        """Download a public file without the bot token."""
+        try:
+            async with self._open_session().get(url, timeout=_FILE_TIMEOUT) as response:
+                content = await response.read()
+        except TimeoutError as error:
+            raise RequestTimeout("The download timed out.") from error
+        except (aiohttp.ClientError, OSError, ValueError) as error:
+            raise RequestFailed(f"The download got no complete response: {type(error).__name__}") from error
+        if response.status != 200:
+            raise to_error(response.status, response.reason, None, None)
+        return content
+
+    def _open_session(self) -> aiohttp.ClientSession:
         if self._session is None or self._session.closed:
             raise ClientException("The client is not logged in.")
-        url = self.api_url.joinpath("api/v1", route.path.lstrip("/"), encoded=True)
+        return self._session
+
+    async def _attempt(self, route: Route, url: URL, options: dict[str, Any]) -> object:
+        timeout = _FILE_TIMEOUT if "data" in options else aiohttp.ClientTimeout(total=self._timeout)
         try:
-            async with self._session.request(
-                route.method, url, json=json, headers=self._headers, allow_redirects=False
+            async with self._open_session().request(
+                route.method, url, headers=self._headers, allow_redirects=False, timeout=timeout, **options
             ) as response:
                 body = parse_body(await response.read())
         except TimeoutError as error:
             raise RequestTimeout(
-                f"{route.key} timed out after {self._timeout:g} seconds. Veiled may have processed it."
+                f"{route.key} timed out after {timeout.total:g} seconds. Veiled may have processed it."
             ) from error
         except (aiohttp.ClientError, OSError) as error:
             raise RequestFailed(f"{route.key} got no complete response: {error}") from error

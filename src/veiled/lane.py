@@ -3,6 +3,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import TYPE_CHECKING
 
+from .messageable import Messageable
 from .object import Object
 from .payload import Payload, optional_id, optional_str, read_id, read_int, read_str
 
@@ -70,15 +71,29 @@ class _TopicLane(Lane):
         self.slowmode_delay = read_int(data, "slowmode")
 
 
-class TextLane(_TopicLane):
+class _MessageLane(Messageable, _TopicLane):
+    def __init__(self, room: Room, data: Payload) -> None:
+        super().__init__(room, data)
+        self._state = room._state
+
+    @property
+    def _lane_id(self) -> int:
+        return self.id
+
+    @property
+    def _room(self) -> Room:
+        return self.room
+
+
+class TextLane(_MessageLane):
     """A text lane."""
 
 
-class VoiceLane(_TopicLane):
+class VoiceLane(_MessageLane):
     """A voice lane."""
 
 
-class StageLane(_TopicLane):
+class StageLane(_MessageLane):
     """A stage lane."""
 
 

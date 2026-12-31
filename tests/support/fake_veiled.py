@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import socketio
-from aiohttp import web
+from aiohttp import BodyPartReader, web
 
 APPLICATION_ID = "1585084524134400000"
 TOKEN = f"{APPLICATION_ID}.secret_secret_secret_secret_secret_secret"
@@ -24,6 +24,8 @@ ROOM_ID = snowflake(10)
 CATEGORY_ID = snowflake(11)
 LANE_ID = snowflake(12)
 ROLE_ID = snowflake(13)
+MARA_ID = snowflake(3)
+MARA = {"id": str(MARA_ID), "username": "mara", "displayName": "Mara", "avatar": None, "isBot": False}
 
 
 def room_data(room_id: int = ROOM_ID, name: str = "First") -> dict[str, Any]:
@@ -70,6 +72,44 @@ def role_data(role_id: int = ROLE_ID, name: str = "@everyone", **extra: Any) -> 
     }
 
 
+def message_data(message_id: int, content: str = "hi", **extra: Any) -> dict[str, Any]:
+    return {
+        "id": str(message_id),
+        "laneId": str(LANE_ID),
+        "userId": str(MARA_ID),
+        "content": content,
+        "flags": 0,
+        "isEdited": False,
+        "isPinned": False,
+        "replyToId": None,
+        "threadId": None,
+        "webhookId": None,
+        "createdAt": CREATED_AT,
+        "updatedAt": CREATED_AT,
+        "author": MARA,
+        "embeds": [],
+        "attachments": [],
+        "reactions": [],
+        "Mention": [],
+        **extra,
+    }
+
+
+def message_event(message_id: int, content: str = "hi", **extra: Any) -> dict[str, Any]:
+    lane = {"id": str(LANE_ID), "roomId": str(ROOM_ID)}
+    return {**message_data(message_id, content), "lane": lane, **extra}
+
+
+async def _read_form(request: web.Request) -> list[tuple[str | None, str | None, str | None, bytes]]:
+    parts = []
+    reader = await request.multipart()
+    while (part := await reader.next()) is not None:
+        assert isinstance(part, BodyPartReader)
+        content = bytes(await part.read())
+        parts.append((part.name, part.filename, part.headers.get("Content-Type"), content))
+    return parts
+
+
 @dataclass
 class Reply:
     body: Any
@@ -83,6 +123,8 @@ class Seen:
     route: str
     authorization: str | None
     body: Any
+    query: dict[str, str]
+    content_type: str | None
 
 
 class FakeVeiled:
@@ -166,14 +208,21 @@ class FakeVeiled:
 
     async def _answer(self, request: web.Request) -> web.Response:
         route = f"{request.method} /{request.match_info['path']}"
-        raw = await request.text()
+        if request.content_type == "multipart/form-data":
+            body: Any = await _read_form(request)
+        else:
+            raw = await request.text()
+            body = json.loads(raw) if raw else None
+        headers = request.headers
         self.requests.append(
-            Seen(route, request.headers.get("Authorization"), json.loads(raw) if raw else None)
+            Seen(route, headers.get("Authorization"), body, dict(request.query), headers.get("Content-Type"))
         )
         replies = self.replies.get(route, [Reply({"error": "Not found"}, 404)])
         reply = replies.pop(0) if len(replies) > 1 else replies[0]
         if reply.wait:
             await reply.wait.wait()
+        if isinstance(reply.body, bytes):
+            return web.Response(body=reply.body, status=reply.status)
         return web.json_response(reply.body, status=reply.status, headers=reply.headers)
 
     async def _connect(self, sid: str, _environ: Any, auth: Any) -> None:

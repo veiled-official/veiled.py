@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from .color import Color
 from .object import Object
 from .payload import Payload, read_id, read_int, read_permissions, read_str
 
@@ -21,7 +22,7 @@ class Role(Object):
 
     def _update(self, data: Payload) -> None:
         self.name = read_str(data, "name")
-        self.color = read_int(data, "color")
+        self.color = Color(read_int(data, "color") & 0xFFFFFF)
         self.position = read_int(data, "position")
         self.permissions = read_permissions(data, "permissions")
         self.managed = data.get("isManaged") is True

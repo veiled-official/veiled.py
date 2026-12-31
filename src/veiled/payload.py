@@ -45,9 +45,19 @@ def optional_id(source: Payload, key: str) -> int | None:
     return None if source.get(key) is None else read_id(source, key)
 
 
+def read_thread_id(message: Payload) -> int | None:
+    """Return the thread that holds a message. An event about the first message of a thread names it too."""
+    return None if "threadName" in message else optional_id(message, "threadId")
+
+
 def read_int(source: Payload, key: str, default: int = 0) -> int:
     value = source.get(key)
     return value if isinstance(value, int) else default
+
+
+def optional_int(source: Payload, key: str) -> int | None:
+    value = source.get(key)
+    return value if isinstance(value, int) else None
 
 
 def read_permissions(source: Payload, key: str) -> Permissions:

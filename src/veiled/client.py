@@ -17,12 +17,14 @@ from .events import assert_supported_event
 from .http import HTTPClient, normalize_token
 from .intents import Intents
 from .lane import Lane
+from .mentions import AllowedMentions
+from .message import Message
 from .payload import read_object
 from .room import Room
 from .session import Session, fetch_identity
 from .sharding import Shard
-from .state import RoomCache
-from .user import ClientUser
+from .state import ConnectionState, RoomCache
+from .user import ClientUser, User
 from .utils import MISSING
 
 __all__ = ("Client",)
@@ -48,6 +50,11 @@ class Client:
     max_ratelimit_timeout:
         The longest rate limit wait, in seconds. A longer wait raises :exc:`RateLimited`. ``None`` removes
         the limit.
+    max_messages:
+        The number of messages in the cache. ``None`` turns the cache off. Then events such as
+        ``on_message_edit`` do not arrive, but the ``on_raw_`` events do.
+    allowed_mentions:
+        The default limits for the mentions in every sent message.
     """
 
     def __init__(
@@ -60,6 +67,8 @@ class Client:
         gateway_url: str | None = None,
         request_timeout: float = 15.0,
         max_ratelimit_timeout: float | None = 60.0,
+        max_messages: int | None = 1000,
+        allowed_mentions: AllowedMentions | None = None,
     ) -> None:
         if not isinstance(intents, Intents):
             raise TypeError(f"intents must be an Intents object, not {type(intents).__name__}.")
@@ -73,10 +82,12 @@ class Client:
         self._shard = Shard(shard_id or 0, 1 if shard_count is None else shard_count)
         self._gateway_url = gateway_url
         self._http = HTTPClient(api_url, timeout=request_timeout, max_ratelimit_timeout=max_ratelimit_timeout)
-        self._cache = RoomCache(self._shard.id)
+        self._state = ConnectionState(
+            self._http, max_messages=max_messages or 0, allowed_mentions=allowed_mentions
+        )
+        self._cache = RoomCache(self._state, self._shard.id)
         self._events = EventDispatcher(self._report_error)
         self._ready = asyncio.Event()
-        self._user: ClientUser | None = None
         self._application: AppInfo | None = None
         self._session: Session | None = None
         self._logging_in = False
@@ -86,7 +97,7 @@ class Client:
     @property
     def user(self) -> ClientUser | None:
         """The bot user, or ``None`` before login."""
-        return self._user
+        return self._state.user
 
     @property
     def application(self) -> AppInfo | None:
@@ -129,6 +140,24 @@ class Client:
     def get_all_lanes(self) -> Iterator[Lane]:
         """Iterate over every cached lane."""
         return (lane for room in self.rooms for lane in room.lanes)
+
+    @property
+    def cached_messages(self) -> Sequence[Message]:
+        """The messages in the cache, oldest first."""
+        return self._state.messages.all()
+
+    @property
+    def allowed_mentions(self) -> AllowedMentions | None:
+        """The default limits for the mentions in every sent message."""
+        return self._state.allowed_mentions
+
+    def get_user(self, id: int, /) -> User | None:
+        """Return a user that the client knows, for example the author of a received message."""
+        return self._state.users.get(id)
+
+    async def fetch_user(self, id: int, /) -> User:
+        """Load a user. An unknown ID raises :exc:`NotFound`."""
+        return await self._state.users.fetch(id)
 
     def is_ready(self) -> bool:
         """Return whether the first room load is complete."""
@@ -190,10 +219,10 @@ class Client:
         self._logging_in = True
         self._http.open(secret)
         identity = await fetch_identity(self._http)
-        self._user = ClientUser(read_object(identity, "user"))
+        self._state.user = ClientUser(self._state, read_object(identity, "user"))
         self._application = AppInfo(read_object(identity, "application"))
         self._session = Session(
-            http=self._http,
+            state=self._state,
             token=secret,
             intents=self._intents.value,
             shard=self._shard,
@@ -270,6 +299,7 @@ class Client:
         if self._connection is not None:
             self._connection.cancel()
             await asyncio.wait({self._connection})
+        await self._state.close()
         await self._http.close()
 
     async def _report_error(self, event_method: str, *args: object) -> None:

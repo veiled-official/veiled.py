@@ -21,7 +21,9 @@ veiled.py is the Python counterpart of `@veiled-org/js`. The API follows discord
 | `http/` | Requests, rate limits, error classes |
 | `gateway/transport.py` | The only module that uses Socket.IO |
 | `gateway/connection.py`, `gateway/replay.py` | Reconnects, duplicate events, acknowledgements |
-| `state/` | Room cache, room loading, changes between two loads |
+| `state/` | Room cache, message cache, users, and the handling of each gateway event |
+| `messageable.py`, `history.py`, `outgoing.py` | Sending, reading and deleting messages in a lane |
+| `message.py`, `reaction.py`, `embed.py`, `file.py` and others | One public class or concern per file |
 
 Main decisions:
 
@@ -31,6 +33,9 @@ Main decisions:
 - **Events wait until the rooms are loaded.** After a reconnect the client loads the rooms again, dispatches `on_resumed`, then dispatches the differences.
 - **The client acknowledges a replayed event after its handlers finish,** also when a handler raises. A handler that never finishes stops the replay of later events. `close()` does not wait for handlers and does not acknowledge their events.
 - **Delivery is at least once.** The client remembers 10,000 event IDs in memory. A bot can receive an event again after a restart.
+- **Message events of one lane run in order.** The client drops the second copy of an edit or a deletion.
+- **Files upload one by one before the message.** Veiled refuses parallel uploads of one bot. If Veiled publishes the message without some files, `send()` raises `IncompleteUpload` with the published message.
+- **Users load when they are missing.** Reactions and mentions carry only an ID, so the client asks `GET /users/:id` once and remembers 10,000 users.
 - **The token stays out of logs.** The Socket.IO library writes it to its logs, so veiled.py turns these logs off. `HTTPException` has no `response` attribute, because that object holds the token.
 
 ## Differences from discord.py
@@ -42,7 +47,15 @@ Main decisions:
 - An event handler that this version cannot call raises `UnsupportedFeature`. An unknown `Client` option raises `TypeError`.
 - `Intents.default()` includes the direct message intents and excludes `members`, `message_content` and `presences`.
 - `Room.default_role` and `Client.user` can be `None`.
-- `Object` compares equal only within one class.
+- `Object` compares equal only within one class. Users compare by ID, so `message.author == client.user` works.
+- `message.content` is empty without the `message_content` intent. Discord makes an exception for mentions and own messages. Veiled does not.
+- `history()` leaves out messages in threads. It takes messages as limits, not dates. `oldest_first=True` needs `after`.
+- A message in a thread has a `PartialMessageable` as its lane until milestone 5. It can send and fetch. It cannot show typing or read history.
+- `message.author` is a `User`, not a `Member`, until milestone 5.
+- `edit()` has no `allowed_mentions`, because the Veiled route ignores it. The default of the client also does not apply to an edit.
+- `send()` has no `tts`, `stickers`, `poll`, `nonce`, `view`, `silent` and `suppress_embeds`. Python raises `TypeError` for them. `view` arrives in milestone 4.
+- Veiled stores a mention as an HTML `<span>`. `message.content` gives `<@id>`, `<@&id>`, `@everyone` and `@here` again.
+- `Attachment.url` stops working after about an hour.
 
 ## Name table
 
@@ -67,7 +80,11 @@ Main decisions:
 | `on_guild_channel_create`, `_update`, `_delete` | `on_lane_create`, `_update`, `_delete` | 1 |
 | `on_guild_role_create`, `_update`, `_delete` | `on_role_create`, `_update`, `_delete` | 1 |
 | `Message.channel`, `Message.guild` | `Message.lane`, `Message.room` | 2 |
-| `Embed`, `File`, `AllowedMentions` | same | 2 |
+| `Message.channel_mentions` | `Message.lane_mentions` | 2 |
+| `Embed`, `File`, `AllowedMentions`, `Color` | same | 2 |
+| `Attachment`, `Asset`, `Reaction`, `PartialEmoji`, `PartialMessage` | same | 2 |
+| `RawMessageDeleteEvent.channel_id`, `guild_id` | `lane_id`, `room_id` | 2 |
+| message and reaction events, with and without `raw_` | same | 2 |
 | `commands.Bot`, `Context`, `Cog`, `tasks.loop` | same | 3 |
 | `ctx.guild`, `ctx.channel` | `ctx.room`, `ctx.lane` | 3 |
 | `commands.guild_only()` | `commands.room_only()` | 3 |
@@ -76,12 +93,12 @@ Main decisions:
 | `Member`, `Thread`, `Invite`, `Webhook`, `ScheduledEvent` | same | 5 |
 | `PermissionOverwrite`, `DMChannel` | `PermissionOverwrite`, `DMLane` | 5 |
 
-Names for milestones 2 to 5 are proposals.
+Names for milestones 3 to 5 are proposals.
 
 ## Milestones and coverage
 
 1. **Foundation: built.** Packaging, CI file, REST, gateway, replay, `Client`, intents, permissions, errors, cache of rooms, lanes and roles.
-2. **Messages.** Messages, replies, edits, reactions, files, embeds, allowed mentions, avatars and icons.
+2. **Messages: built.** Messages, replies, edits, reactions, pins, history, files, embeds, allowed mentions, avatars and icons.
 3. **Commands.** `ext.commands` and `ext.tasks`.
 4. **Interactions.** Slash commands, `tree.sync()`, buttons, selects, modals. The first answer is due in 3 seconds. The token lasts 15 minutes.
 5. **Room management.** Members, roles, moderation, overwrites, threads, forums, invites, webhooks, scheduled events, direct messages, presence.
@@ -98,16 +115,29 @@ We found these in the server code. We did not change it.
 3. `BOT_ROOM_ADD` and `BOT_ROOM_REMOVE` go to every shard. `GET /bots/@me/rooms` returns the rooms of all shards. The library filters both.
 4. `BOT_ROOM_ADD` and `BOT_ROOM_REMOVE` are not replayed. The library finds these changes when it loads the rooms again.
 5. `DM_MESSAGE_UPDATE` and `DM_MESSAGE_DELETE` are not in the event-to-intent map. Bots probably never receive them. Check this before milestone 5.
-6. No bot route returns one message or one member by ID. This affects `fetch_message` and `fetch_member`.
+6. No bot route returns one member by ID. This affects `fetch_member`. For one message, the library uses `GET /lanes/:id/messages?around=<id>&limit=1`.
 7. The message limit is 5 messages in 5 seconds per bot, not per lane. A bot in many rooms reaches it quickly.
 8. The Socket.IO gateway route gives no recommended shard count.
 9. Interactions, voice, presence and direct message events are not replayed.
+10. **New messages are not replayed.** `createLaneMessage` sends `MESSAGE_CREATE` without an outbox row. A bot that is offline for a moment never receives those messages. Edits and deletions are replayed.
+11. **Quoted text reaches bots without the `message_content` intent.** `redactBotMessageContent` removes `content`, `embeds`, `attachments`, `components` and `poll` from the message. It leaves `replyTo.content` and `forwardedFrom` in place. The library does not show them.
+12. `MESSAGE_DELETE` arrives twice, and an edit with a link preview does too. One copy has no event ID.
+13. `GET /messages/:id/reactions/:emoji` and `GET /lanes/:id/pins` leave out `isBot` of the users.
+14. `PATCH /messages/:id` ignores `allowed_mentions`.
+15. Pinning a message sends no `MESSAGE_UPDATE`. Bots see only the pin notice.
+16. History cannot start at a date. A cursor to a message that a single request deleted gives 404.
+17. Bots receive mentions in `content` as HTML spans with the display name. veiled.js does not convert them. `formatMentionsInContent` does not escape the display name, but the direct message version does.
 
-Two observations about veiled.js: it does not filter its room cache by shard, and its plan still describes cuid IDs and a 3 minute answer time.
+Observations about veiled.js:
+
+- It does not filter its room cache by shard.
+- Its plan still describes cuid IDs and a 3 minute answer time.
+- It puts the file before the description in the upload form. The upload route reads the description before it reads the file, so descriptions are probably lost. We did not run veiled.js. With the description first, a live upload kept it.
 
 ## Open questions
 
-1. Can the server return one message and one member by ID before milestones 2 and 5?
+1. Can the server return one member by ID before milestone 5?
+2. Can the server replay new messages (gap 10)?
 
 ## Decisions
 

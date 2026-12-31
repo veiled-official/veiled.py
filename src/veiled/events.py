@@ -19,16 +19,16 @@ RENAMED_EVENTS = {
 UNSUPPORTED_EVENTS = frozenset(
     """
     app_command_completion audit_log_entry_create automod_action automod_rule_create automod_rule_delete
-    automod_rule_update bulk_message_delete command command_completion command_error entitlement_create
+    automod_rule_update command command_completion command_error entitlement_create
     entitlement_delete entitlement_update guild_available guild_channel_pins_update guild_emojis_update
     guild_integrations_update guild_stickers_update guild_unavailable integration_create integration_update
     interaction invite_create invite_delete invite_update member_ban member_join member_remove member_unban
-    member_update message message_delete message_edit poll_vote_add poll_vote_remove presence_update
+    member_update poll_vote_add poll_vote_remove presence_update
     private_channel_pins_update private_channel_update raw_app_command_permissions_update
-    raw_bulk_message_delete raw_integration_delete raw_member_remove raw_message_delete raw_message_edit
-    raw_poll_vote_add raw_poll_vote_remove raw_presence_update raw_reaction_add raw_reaction_clear
-    raw_reaction_clear_emoji raw_reaction_remove raw_thread_delete raw_thread_member_remove raw_thread_update
-    raw_typing reaction_add reaction_clear reaction_clear_emoji reaction_remove room_emojis_update
+    raw_integration_delete raw_member_remove
+    raw_poll_vote_add raw_poll_vote_remove raw_presence_update
+    raw_thread_delete raw_thread_member_remove raw_thread_update
+    raw_typing room_emojis_update
     room_stickers_update scheduled_event_create scheduled_event_delete scheduled_event_update
     scheduled_event_user_add scheduled_event_user_remove shard_connect shard_disconnect shard_ready
     shard_resumed socket_raw_send soundboard_sound_create soundboard_sound_delete soundboard_sound_update

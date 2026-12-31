@@ -6,6 +6,7 @@ from ..lane import Lane, create_lane
 from ..payload import Payload, read_id
 from ..role import Role
 from ..room import Room
+from .connection import ConnectionState
 from .sync import Emission, sync_items, update_item
 
 
@@ -19,8 +20,9 @@ class RoomSnapshot:
 class RoomCache:
     """The rooms of one shard. Each change returns the events that describe it."""
 
-    def __init__(self, shard_id: int) -> None:
+    def __init__(self, state: ConnectionState, shard_id: int) -> None:
         self.rooms: dict[int, Room] = {}
+        self._state = state
         self._shard_id = shard_id
 
     def get_lane(self, lane_id: int) -> Lane | None:
@@ -41,7 +43,7 @@ class RoomCache:
                 *self.sync_roles(room, snapshot.roles),
                 *self.sync_lanes(room, snapshot.lanes),
             ]
-        room = Room(snapshot.data, shard_id=self._shard_id)
+        room = Room(self._state, snapshot.data, shard_id=self._shard_id)
         self.sync_roles(room, snapshot.roles)
         self.sync_lanes(room, snapshot.lanes)
         self.rooms[room.id] = room

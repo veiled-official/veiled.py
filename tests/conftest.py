@@ -67,3 +67,22 @@ async def eventually(condition: Callable[[], object]) -> None:
     async with asyncio.timeout(5):
         while not condition():
             await asyncio.sleep(0.005)
+
+
+class EventLog(RecordingClient):
+    """A client that also records the arguments of named events."""
+
+    def __init__(self, server: FakeVeiled, *names: str, **options: Any) -> None:
+        super().__init__(server, **options)
+        self.log: list[tuple[str, tuple[Any, ...]]] = []
+        for name in names:
+            setattr(self, f"on_{name}", self._recorder(name))
+
+    def _recorder(self, name: str) -> Any:
+        async def record(*args: Any) -> None:
+            self.log.append((name, args))
+
+        return record
+
+    def logged(self) -> list[str]:
+        return [name for name, _ in self.log]

@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import TypeVar
+from typing import TYPE_CHECKING, TypeVar
 
+from .asset import read_asset
 from .lane import CategoryLane, ForumLane, Lane, StageLane, TextLane, VoiceLane
 from .object import Object
 from .payload import Payload, read_id, read_permissions, read_str
 from .role import Role
+
+if TYPE_CHECKING:
+    from .state.connection import ConnectionState
 
 __all__ = ("Room",)
 
@@ -16,8 +20,9 @@ LaneT = TypeVar("LaneT", bound=Lane)
 class Room(Object):
     """A Veiled room that the bot is installed in."""
 
-    def __init__(self, data: Payload, *, shard_id: int) -> None:
+    def __init__(self, state: ConnectionState, data: Payload, *, shard_id: int) -> None:
         super().__init__(read_id(data, "id"))
+        self._state = state
         self.shard_id = shard_id
         self._lanes: dict[int, Lane] = {}
         self._roles: dict[int, Role] = {}
@@ -27,6 +32,8 @@ class Room(Object):
         self.name = read_str(data, "name")
         self.owner_id = read_id(data, "ownerId")
         self.installed_permissions = read_permissions(data, "permissions")
+        self.icon = read_asset(self._state, data, "icon")
+        self.banner = read_asset(self._state, data, "banner")
         count = data.get("_count")
         self.member_count: int | None = count.get("RoomMember") if isinstance(count, dict) else None
 

@@ -129,8 +129,8 @@ async def test_wrong_use_is_refused(server: FakeVeiled) -> None:
         RecordingClient(server, shard_id=0)
     with pytest.raises(ValueError, match="does not know"):
         RecordingClient(server, intents=veiled.Intents(1 << 20))
-    with pytest.raises(TypeError, match="max_messages"):
-        RecordingClient(server, max_messages=5)
+    with pytest.raises(TypeError, match="activity"):
+        RecordingClient(server, activity=5)
     client = RecordingClient(server)
     with pytest.raises(veiled.ClientException, match="login"):
         await client.connect()

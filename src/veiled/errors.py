@@ -1,11 +1,17 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .message import Message
+
 __all__ = (
     "ClientException",
     "ConnectionClosed",
     "Forbidden",
     "GatewayNotFound",
     "HTTPException",
+    "IncompleteUpload",
     "InvalidData",
     "LoginFailure",
     "NotFound",
@@ -33,6 +39,18 @@ class UnsupportedFeature(ClientException):
 
 class InvalidData(ClientException):
     """Veiled sent data that the library cannot read."""
+
+
+class IncompleteUpload(ClientException):
+    """Veiled published a message without some of its files. Do not send the message again.
+
+    ``message`` is the published message and ``failures`` holds the error texts.
+    """
+
+    def __init__(self, message: Message, failures: list[str]) -> None:
+        self.message = message
+        self.failures = failures
+        super().__init__(f"Veiled published the message without {len(failures)} files: {'; '.join(failures)}")
 
 
 class LoginFailure(ClientException):

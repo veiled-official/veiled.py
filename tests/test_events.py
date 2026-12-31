@@ -55,7 +55,7 @@ async def test_custom_event_reaches_its_handler(client: veiled.Client) -> None:
 
 @pytest.mark.parametrize(
     ("name", "advice"),
-    [("guild_join", "on_room_join"), ("message", "does not dispatch"), ("typing", "on_socket")],
+    [("guild_join", "on_room_join"), ("member_join", "does not dispatch"), ("typing", "on_socket")],
 )
 async def test_event_that_never_arrives_is_refused(client: veiled.Client, name: str, advice: str) -> None:
     async def handler(*_: Any) -> None: ...
@@ -69,10 +69,10 @@ async def test_event_that_never_arrives_is_refused(client: veiled.Client, name: 
 
 async def test_subclass_with_an_unsupported_handler_cannot_log_in() -> None:
     class Bot(veiled.Client):
-        async def on_message(self, message: Any) -> None: ...
+        async def on_member_join(self, member: Any) -> None: ...
 
     bot = Bot(intents=veiled.Intents.default())
-    with pytest.raises(veiled.UnsupportedFeature, match="on_message"):
+    with pytest.raises(veiled.UnsupportedFeature, match="on_member_join"):
         await bot.login("anything")
 
 
