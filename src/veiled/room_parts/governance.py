@@ -161,3 +161,42 @@ class RoomGovernance(RoomPart):
             message_id=message_id,
         )
         return data if isinstance(data, dict) else {}
+
+    async def fetch_voice_regions(self) -> list[dict[str, object]]:
+        """Fetch available voice regions for the room."""
+        data = await self._request_v10("GET", "/guilds/{guild_id}/regions", guild_id=self.id)
+        return [item for item in data if isinstance(item, dict)] if isinstance(data, list) else []
+
+    async def fetch_voice_state(self, user_id: int) -> dict[str, object]:
+        """Fetch a member's current voice state."""
+        data = await self._request_v10(
+            "GET", "/guilds/{guild_id}/voice-states/{user_id}", guild_id=self.id, user_id=user_id
+        )
+        return data if isinstance(data, dict) else {}
+
+    async def update_own_voice_state(
+        self,
+        lane_id: int,
+        *,
+        suppress: bool | None = None,
+        request_to_speak_timestamp: str | None = None,
+    ) -> None:
+        """Update the bot's own stage voice state (raise/lower hand or suppress)."""
+        body: dict[str, object] = {"channel_id": str(lane_id)}
+        if suppress is not None:
+            body["suppress"] = suppress
+        if request_to_speak_timestamp is not None:
+            body["request_to_speak_timestamp"] = request_to_speak_timestamp
+        await self._request_v10("PATCH", "/guilds/{guild_id}/voice-states/@me", json=body, guild_id=self.id)
+
+    async def update_member_voice_state(
+        self, user_id: int, lane_id: int, *, suppress: bool
+    ) -> None:
+        """Promote or suppress a member in a stage channel."""
+        await self._request_v10(
+            "PATCH",
+            "/guilds/{guild_id}/voice-states/{user_id}",
+            json={"channel_id": str(lane_id), "suppress": suppress},
+            guild_id=self.id,
+            user_id=user_id,
+        )
