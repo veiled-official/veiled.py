@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, TypeVar
+from typing import Any, TypeVar, overload
 
 from ..callables import require_coroutine
 from ..permissions import Permissions
@@ -56,7 +56,15 @@ def rooms(*room_ids_or_rooms: Any) -> Callable[[T], T]:
     return decorator
 
 
-def room_only(func: T | None = None) -> Any:
+@overload
+def room_only(func: None = None) -> Callable[[T], T]: ...
+
+
+@overload
+def room_only(func: T) -> T: ...
+
+
+def room_only(func: T | None = None) -> T | Callable[[T], T]:
     """Keep the command out of direct messages. Veiled offers every command only in rooms."""
     return (lambda target: target) if func is None else func
 

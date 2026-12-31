@@ -2,7 +2,7 @@
 
 A Python library for Veiled bots. The API follows discord.py and uses Veiled names: `Room`, `Lane` and `Role`.
 
-This is an alpha. It connects a bot, caches its rooms, sends and receives messages, runs text commands, slash commands, buttons, forms and background loops, and manages members, roles, lanes, threads and invites. [PLAN.md](PLAN.md) lists what comes next.
+This is an alpha. It connects a bot, caches its rooms, sends and receives messages, runs text commands, slash commands, buttons, forms and background loops, and manages members, roles, lanes, threads and invites. If you know discord.py, read [the migration guide](docs/migration.md).
 
 The library needs Python 3.11 or later. It is not on PyPI yet. To install it from a checkout:
 
@@ -197,6 +197,11 @@ bot.run(os.environ["VEILED_BOT_TOKEN"])
 
 `webhook.url` is a secret. Everyone who has it can send messages. Veiled shows it only for a new webhook and after `webhook.reset_url()`.
 
+## Examples
+
+- `examples/moderation.py` has slash commands that time out, kick and ban members.
+- `examples/tickets.py` has a ticket button, a form and private threads. It keeps working after a restart.
+
 ## Development
 
 ```sh
@@ -205,4 +210,7 @@ uv run ruff format --check
 uv run ruff check
 uv run mypy
 uv run pytest
+uv run --group docs sphinx-build -W docs docs/_build
 ```
+
+The last command writes the guide and the API reference to `docs/_build/index.html`.

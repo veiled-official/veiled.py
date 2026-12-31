@@ -15,9 +15,17 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Framework :: AsyncIO",
     "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Communications :: Chat",
+    "Topic :: Software Development :: Libraries",
     "Typing :: Typed",
 ]
+urls = { Homepage = "https://veiled.lol" }
 dependencies = [
     "aiohttp>=3.11,<4",
     "python-socketio>=5.12,<6",
@@ -30,6 +38,11 @@ dev = [
     "pytest-asyncio>=1.5",
     "ruff>=0.15",
 ]
+docs = [
+    "furo>=2025.12.19",
+    "myst-parser>=5.2.1",
+    "sphinx>=9.0.4",
+]
 
 [tool.hatch.version]
 path = "src/veiled/_version.py"
@@ -38,7 +51,7 @@ path = "src/veiled/_version.py"
 packages = ["src/veiled"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "README.md", "LICENSE"]
+include = ["src", "tests", "examples", "docs", "README.md", "CHANGELOG.md", "LICENSE"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -61,7 +74,7 @@ ignore = ["ASYNC110", "N818", "PLR0913", "PLR2004", "SIM905"]
 [tool.mypy]
 strict = true
 python_version = "3.11"
-files = ["src", "tests"]
+files = ["src", "tests", "examples"]
 
 [[tool.mypy.overrides]]
 module = ["socketio.*"]

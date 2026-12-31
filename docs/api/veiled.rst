@@ -1,0 +1,4 @@
+veiled
+======
+
+.. automodule:: veiled

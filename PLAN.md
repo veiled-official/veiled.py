@@ -166,7 +166,7 @@ Main decisions:
 3. **Commands: built.** `ext.commands` with groups, cogs, extensions, converters, flags, checks, cooldowns and help. `ext.tasks`.
 4. **Interactions: built and tested live.** Slash commands, groups, context menus, autocomplete, `tree.sync()`, buttons, selects, layouts, modals, dynamic items, persistent views, hybrid commands and `GroupCog`. The first answer is due in 3 seconds. The bot can answer for 15 minutes.
 5. **Room management: built and tested live, except the member cache and member events.** Members, roles, moderation, overwrites, threads, forums, invites, webhooks, scheduled events, direct messages, presence.
-6. **Release.** Documentation, migration guide, examples, a long connection test, PyPI.
+6. **Release: prepared, not published.** A Sphinx site with the guide, the migration guide and the API reference. Two examples. `release.yml` publishes to PyPI when a GitHub release appears. PyPI needs a trusted publisher first.
 
 Voice playback is outside the plan. Music bots can use `veilink`.
 
@@ -220,8 +220,10 @@ We found these in the server code. Gaps 17 and 30 are fixed in production. A pus
 43. `GET /invites/:code` is a preview. It has no code, no limits and no ID of the inviter. The library takes the code from the request, and the other values are `None`.
 44. Veiled puts the name of a forum post before the text of its first message, with an empty line between them.
 45. A bot cannot change its own roles. The server answers 400, because the bot has a role as high as its own.
+46. Veiled allows one gateway connection for each bot and shard. A second process with the same token is refused until the first one is gone. The library tries again.
+47. The web client shows "No Access" for a mention of a private thread, also to its members.
 
-We found gaps 32 to 42 in the server code. The live test found gaps 43 to 45.
+We found gaps 32 to 42 in the server code. The live tests found gaps 43 to 47.
 
 Observations about veiled.js:
 

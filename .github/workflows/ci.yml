@@ -44,3 +44,14 @@ jobs:
       - run: uv venv --no-project "$RUNNER_TEMP/clean"
       - run: uv pip install --python "$RUNNER_TEMP/clean" dist/*.whl
       - run: '"$RUNNER_TEMP/clean/bin/python" -I -c "import veiled; print(veiled.__version__)"'
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --locked --group docs sphinx-build -W docs docs/_build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docs
+          path: docs/_build
