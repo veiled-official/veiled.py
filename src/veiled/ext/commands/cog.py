@@ -5,11 +5,14 @@ import logging
 from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, Any, ClassVar, Self, TypeVar
 
+from ... import app_commands
+from ...app_commands.groups import bind_members
+from ...callables import maybe_await, require_coroutine
 from .core import Command
 from .groups import Group
-from .hooks import maybe_await, require_coroutine
 
 if TYPE_CHECKING:
+    from ...interactions import Interaction
     from .bot import Bot
     from .context import Context
     from .errors import CommandError
@@ -32,6 +35,7 @@ class Cog:
     __cog_description__: ClassVar[str]
     __cog_command_attrs__: ClassVar[dict[str, Any]] = {}
     __cog_commands__: list[Command]
+    __cog_app_commands__: list[app_commands.Command | app_commands.Group]
 
     def __init_subclass__(
         cls,
@@ -64,6 +68,8 @@ class Cog:
         ]
         for command in copies.values():
             command.cog = self
+        self.__cog_app_commands__ = []
+        bind_members(self, self.__cog_app_commands__.append, parent=None)
         for name, original in found.items():
             if original in copies:
                 setattr(self, name, copies[original])
@@ -88,6 +94,17 @@ class Cog:
         for command in self.__cog_commands__:
             yield command
             if isinstance(command, Group):
+                yield from command.walk_commands()
+
+    def get_app_commands(self) -> list[app_commands.Command | app_commands.Group]:
+        """Return the slash commands, without the commands of groups and hybrid commands."""
+        return list(self.__cog_app_commands__)
+
+    def walk_app_commands(self) -> Iterator[app_commands.Command | app_commands.Group]:
+        """Iterate over every slash command, including the commands of groups."""
+        for command in self.__cog_app_commands__:
+            yield command
+            if isinstance(command, app_commands.Group):
                 yield from command.walk_commands()
 
     def get_listeners(self) -> list[tuple[str, Callable[..., Any]]]:
@@ -117,6 +134,10 @@ class Cog:
         """Return whether the cog overrides :meth:`cog_command_error`."""
         return self._overrides("cog_command_error")
 
+    def has_app_command_error_handler(self) -> bool:
+        """Return whether the cog overrides :meth:`cog_app_command_error`."""
+        return self._overrides("cog_app_command_error")
+
     async def cog_load(self) -> None:
         """Run when the bot adds the cog. An exception stops the load."""
 
@@ -135,6 +156,15 @@ class Cog:
         """Check every command of the cog."""
         return True
 
+    def interaction_check(self, interaction: Interaction[Any], /) -> Any:
+        """Check every slash command of the cog."""
+        return True
+
+    async def cog_app_command_error(
+        self, interaction: Interaction[Any], error: app_commands.AppCommandError
+    ) -> None:
+        """Handle an error of a slash command of the cog."""
+
     async def cog_command_error(self, ctx: Context[Any], error: CommandError) -> None:
         """Handle an error of a command of the cog."""
 
@@ -147,11 +177,16 @@ class Cog:
     def _overrides(self, name: str) -> bool:
         return getattr(type(self), name) is not getattr(Cog, name)
 
-    async def _attach(self, bot: Bot) -> None:
+    def _tree_commands(self) -> list[app_commands.Command | app_commands.Group]:
+        return self.__cog_app_commands__
+
+    async def _attach(self, bot: Bot, override: bool, scopes: dict[str, Any]) -> None:
         await maybe_await(self.cog_load())
         try:
             for command in self.__cog_commands__:
-                bot.add_command(command)
+                bot._add_command(command, override=override, **scopes)
+            for slash in self._tree_commands():
+                bot.tree.add_command(slash, override=override, **scopes)
             for event, function in self.get_listeners():
                 bot.add_listener(function, event)
         except BaseException:
@@ -166,6 +201,8 @@ class Cog:
         for command in self.__cog_commands__:
             if bot.get_command(command.name) is command:
                 bot.remove_command(command.name)
+        for slash in self._tree_commands():
+            bot.tree._discard(slash)
         for event, function in self.get_listeners():
             bot.remove_listener(function, event)
         bot.remove_check(self.bot_check)

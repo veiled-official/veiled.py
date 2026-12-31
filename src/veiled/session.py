@@ -13,7 +13,7 @@ from .gateway.event import Receive
 from .http import HTTPClient, Route
 from .payload import Payload, read_str
 from .sharding import Shard
-from .state import ConnectionState, EventRouter, LaneEvents, RoomCache, RoomLoader
+from .state import ConnectionState, EventRouter, InteractionEvents, LaneEvents, RoomCache, RoomLoader
 from .state.sync import Emission
 
 _log = logging.getLogger(__name__)
@@ -34,6 +34,7 @@ class Session:
         intents: int,
         shard: Shard,
         cache: RoomCache,
+        interactions: InteractionEvents,
         gateway_url: str | None,
         dispatch: Dispatch,
         on_ready: Callable[[], None],
@@ -46,7 +47,7 @@ class Session:
         self._dispatch = dispatch
         self._on_ready = on_ready
         self._loader = RoomLoader(state.http, cache, shard)
-        self._router = EventRouter(self._loader, LaneEvents(state, cache, self._loader))
+        self._router = EventRouter(self._loader, LaneEvents(state, cache, self._loader), interactions)
         self._ready = False
         self._missed: list[Emission] = []
 

@@ -276,7 +276,7 @@ def test_missing_names_explain_themselves() -> None:
     with pytest.raises(AttributeError, match="room_only"):
         commands.guild_only  # noqa: B018
     with pytest.raises(AttributeError, match="does not support"):
-        commands.hybrid_command  # noqa: B018
+        commands.MemberConverter  # noqa: B018
 
 
 async def test_a_command_can_wait_for_the_next_message(server: FakeVeiled) -> None:

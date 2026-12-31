@@ -2,25 +2,31 @@ from __future__ import annotations
 
 import inspect
 import logging
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from types import MappingProxyType, ModuleType
 from typing import Any, ClassVar, TypeAlias, TypeVar, overload
 
+from ...app_commands import CommandTree
+from ...callables import Callback, maybe_await, require_coroutine
 from ...client import Client
 from ...errors import ClientException, UnsupportedFeature
 from ...events import assert_supported_event
 from ...intents import Intents
+from ...interactions import Interaction
 from ...message import Message
+from ...object import Object
 from ...user import User
 from ...utils import MISSING
 from .cog import Cog
 from .context import Context
+from .core import Command
 from .errors import CheckFailure, CommandError, CommandNotFound
 from .extensions import ExtensionLoader
 from .groups import GroupMixin
 from .help import HelpCommand
 from .help_pages import DefaultHelpCommand
-from .hooks import Callback, InvokeHooks, maybe_await, require_coroutine
+from .hooks import InvokeHooks
+from .hybrid import HybridCommand, HybridGroup, hybrid_command, hybrid_group, slash_command_of
 from .view import StringView
 
 __all__ = ("Bot", "when_mentioned", "when_mentioned_or")
@@ -64,6 +70,8 @@ class Bot(GroupMixin, Client):
         Whether ``!PING`` starts the command ``ping``. Groups have their own option.
     strip_after_prefix:
         Whether spaces between the prefix and the command are allowed.
+    tree_cls:
+        The class of :attr:`tree`.
     options:
         The options of :class:`veiled.Client`.
     """
@@ -81,6 +89,7 @@ class Bot(GroupMixin, Client):
         owner_ids: Collection[int] | None = None,
         case_insensitive: bool = False,
         strip_after_prefix: bool = False,
+        tree_cls: type[CommandTree[Any]] = CommandTree,
         **options: Any,
     ) -> None:
         super().__init__(intents=intents, **options)
@@ -89,6 +98,7 @@ class Bot(GroupMixin, Client):
         if owner_ids is not None and (isinstance(owner_ids, str) or not isinstance(owner_ids, Collection)):
             raise TypeError("owner_ids must be a collection of user IDs.")
         self._open_table(case_insensitive)
+        self._tree = tree_cls(self)
         self.command_prefix = command_prefix
         self.description = inspect.cleandoc(description) if description else ""
         self.owner_id = owner_id
@@ -102,6 +112,54 @@ class Bot(GroupMixin, Client):
         self._hooks = InvokeHooks()
         self._help_command: HelpCommand | None = None
         self.help_command = DefaultHelpCommand() if help_command is MISSING else help_command
+
+    @property
+    def tree(self) -> CommandTree[Any]:
+        """The slash commands and context menus of the bot."""
+        return self._tree
+
+    def add_command(self, command: Command, /) -> None:
+        """Add a command. A hybrid command also joins :attr:`tree`."""
+        self._add_command(command)
+
+    def _add_command(self, command: Command, *, override: bool = False, **scopes: Any) -> None:
+        super().add_command(command)
+        slash = slash_command_of(command)
+        if slash is None or slash.parent is not None:
+            return
+        try:
+            self._tree.add_command(slash, override=override, **scopes)
+        except Exception:
+            super().remove_command(command.name)
+            raise
+
+    def remove_command(self, name: str, /) -> Command | None:
+        """Remove a command and return it. The name of an alias removes only the alias."""
+        command = super().remove_command(name)
+        slash = slash_command_of(command)
+        if slash is not None and command is not None and self.get_command(command.name) is not command:
+            self._tree._discard(slash)
+        return command
+
+    def hybrid_command(self, name: str | None = None, **options: Any) -> Callable[[Callback], HybridCommand]:
+        """Create a command for messages and slash commands and add it."""
+
+        def decorator(function: Callback) -> HybridCommand:
+            created = hybrid_command(name, **options)(function)
+            self.add_command(created)
+            return created
+
+        return decorator
+
+    def hybrid_group(self, name: str | None = None, **options: Any) -> Callable[[Callback], HybridGroup]:
+        """Create a group for messages and slash commands and add it."""
+
+        def decorator(function: Callback) -> HybridGroup:
+            created = hybrid_group(name, **options)(function)
+            self.add_command(created)
+            return created
+
+        return decorator
 
     @property
     def help_command(self) -> HelpCommand | None:
@@ -123,7 +181,7 @@ class Bot(GroupMixin, Client):
         if not self.intents.message_content:
             _log.warning(
                 "The message_content intent is off. Veiled sends every message without its text, "
-                "so no command will start."
+                "so no text command will start. Slash commands work."
             )
         await super().login(token)
 
@@ -210,8 +268,19 @@ class Bot(GroupMixin, Client):
         """Return a cog by name."""
         return self._cogs.get(name)
 
-    async def add_cog(self, cog: Cog, /, *, override: bool = False) -> None:
-        """Add a cog. ``override`` replaces a cog with the same name."""
+    async def add_cog(
+        self,
+        cog: Cog,
+        /,
+        *,
+        override: bool = False,
+        room: Object | None = None,
+        rooms: Sequence[Object] = (),
+    ) -> None:
+        """Add a cog. ``override`` replaces a cog with the same name.
+
+        ``room`` or ``rooms`` limits its slash commands to these rooms.
+        """
         if not isinstance(cog, Cog):
             raise TypeError("A cog must be an instance of a Cog class.")
         name = cog.qualified_name
@@ -219,7 +288,7 @@ class Bot(GroupMixin, Client):
             if not override:
                 raise ClientException(f"The bot already has a cog named {name!r}.")
             await self.remove_cog(name)
-        await cog._attach(self)
+        await cog._attach(self, override, {"room": room, "rooms": rooms})
         self._cogs[name] = cog
 
     async def remove_cog(self, name: str, /) -> Cog | None:
@@ -265,13 +334,20 @@ class Bot(GroupMixin, Client):
         return prefixes
 
     @overload
-    async def get_context(self, origin: Message, /) -> Context[Bot]: ...
+    async def get_context(self, origin: Message | Interaction[Any], /) -> Context[Bot]: ...
 
     @overload
-    async def get_context(self, origin: Message, /, *, cls: type[ContextT]) -> ContextT: ...
+    async def get_context(
+        self, origin: Message | Interaction[Any], /, *, cls: type[ContextT]
+    ) -> ContextT: ...
 
-    async def get_context(self, origin: Message, /, *, cls: type[Any] = Context) -> Any:
-        """Read the prefix and the command name of a message. Check ``ctx.valid`` before you use it."""
+    async def get_context(self, origin: Message | Interaction[Any], /, *, cls: type[Any] = Context) -> Any:
+        """Read the prefix and the command name of a message. Check ``ctx.valid`` before you use it.
+
+        A slash command gives a context too.
+        """
+        if isinstance(origin, Interaction):
+            return cls.from_interaction(origin)
         view = StringView(origin.content)
         ctx = cls(message=origin, bot=self, view=view)
         if self.user is not None and origin.author.id == self.user.id:

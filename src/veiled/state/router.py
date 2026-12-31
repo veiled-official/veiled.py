@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable
 
 from ..gateway import GatewayEvent
 from ..payload import read_id
+from .interaction_events import InteractionEvents
 from .lane_events import LaneEvents
 from .loader import RoomLoader
 from .sync import Emission
@@ -12,8 +13,9 @@ from .sync import Emission
 class EventRouter:
     """Applies gateway events to the cache and returns the client events to dispatch."""
 
-    def __init__(self, loader: RoomLoader, lane_events: LaneEvents) -> None:
+    def __init__(self, loader: RoomLoader, lane_events: LaneEvents, interactions: InteractionEvents) -> None:
         self._lane_events = lane_events
+        self._interactions = interactions
         self._room_actions: dict[str, Callable[[int], Awaitable[list[Emission]]]] = {
             "BOT_ROOM_ADD": loader.add_room,
             "BOT_ROOM_REMOVE": loader.remove_room,
@@ -30,6 +32,8 @@ class EventRouter:
         }
 
     async def route(self, event: GatewayEvent) -> list[Emission]:
+        if event.name == "INTERACTION_CREATE":
+            return self._interactions.receive(event.payload)
         action = self._room_actions.get(event.name)
         if action is None:
             return await self._lane_events.route(event)

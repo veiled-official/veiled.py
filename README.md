@@ -2,7 +2,7 @@
 
 A Python library for Veiled bots. The API follows discord.py and uses Veiled names: `Room`, `Lane` and `Role`.
 
-This is an alpha. It connects a bot, caches its rooms, sends and receives messages, and runs prefix commands and background loops. It has no slash commands or buttons yet. [PLAN.md](PLAN.md) lists what comes next.
+This is an alpha. It connects a bot, caches its rooms, sends and receives messages, and runs text commands, slash commands, buttons, forms and background loops. [PLAN.md](PLAN.md) lists what comes next.
 
 The library needs Python 3.11 or later. It is not on PyPI yet. To install it from a checkout:
 
@@ -95,9 +95,59 @@ async def add(ctx, a: int, b: int):
 bot.run(os.environ["VEILED_BOT_TOKEN"])
 ```
 
-Commands need the `message_content` intent, also with a mention as the prefix.
+Text commands need the `message_content` intent, also with a mention as the prefix.
 
 `has_permissions` reads the permission overwrites of the lane. Veiled shows them only to a bot with the `manage_lanes` permission. `has_room_permissions` works without it. `is_owner` needs `owner_id` or `owner_ids`, because Veiled does not tell a bot who owns it.
+
+## Slash commands and buttons
+
+```python
+import os
+
+import veiled
+from veiled import app_commands, ui
+
+
+class MyClient(veiled.Client):
+    def __init__(self):
+        super().__init__(intents=veiled.Intents.default())
+        self.tree = app_commands.CommandTree(self)
+
+    async def setup_hook(self):
+        await self.tree.sync()
+
+
+client = MyClient()
+
+
+class Feedback(ui.Modal, title="Feedback"):
+    text = ui.TextInput(label="Your opinion", style=veiled.TextStyle.paragraph)
+
+    async def on_submit(self, interaction):
+        await interaction.response.send_message(f"Thanks: {self.text.value}", ephemeral=True)
+
+
+class Panel(ui.View):
+    @ui.button(label="Give feedback", style=veiled.ButtonStyle.green)
+    async def feedback(self, interaction, button):
+        await interaction.response.send_modal(Feedback())
+
+
+@client.tree.command()
+@app_commands.describe(user="Who to greet")
+async def greet(interaction: veiled.Interaction, user: veiled.User):
+    """Greet someone."""
+    await interaction.response.send_message(f"Hello {user.mention}", view=Panel())
+
+
+client.run(os.environ["VEILED_BOT_TOKEN"])
+```
+
+`tree.sync()` replaces every registered command of the bot in that scope. To test in one room, use `tree.copy_global_to(room=...)` and `tree.sync(room=...)`.
+
+Answer within 3 seconds, or call `interaction.response.defer()` first. A deferral fixes whether the next message is private. Veiled currently refuses more messages after a slash command (error 410), so edit the answer instead. Veiled cannot limit the mentions in an answer, so do not repeat user text in a public answer without a check.
+
+`commands.Bot` has a tree in `bot.tree`. `@bot.hybrid_command()` creates a text command and a slash command together.
 
 ## Development
 

@@ -18,11 +18,11 @@ RENAMED_EVENTS = {
 
 UNSUPPORTED_EVENTS = frozenset(
     """
-    app_command_completion audit_log_entry_create automod_action automod_rule_create automod_rule_delete
+    audit_log_entry_create automod_action automod_rule_create automod_rule_delete
     automod_rule_update command command_completion command_error entitlement_create
     entitlement_delete entitlement_update guild_available guild_channel_pins_update guild_emojis_update
     guild_integrations_update guild_stickers_update guild_unavailable integration_create integration_update
-    interaction invite_create invite_delete invite_update member_ban member_join member_remove member_unban
+    invite_create invite_delete invite_update member_ban member_join member_remove member_unban
     member_update poll_vote_add poll_vote_remove presence_update
     private_channel_pins_update private_channel_update raw_app_command_permissions_update
     raw_integration_delete raw_member_remove

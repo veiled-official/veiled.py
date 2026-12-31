@@ -3,11 +3,10 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from typing import Any, Self
 
-from .arguments import ArgumentParser
+from ...callables import Callback
 from .context import Context
 from .core import Command, create_command
 from .errors import CommandRegistrationError
-from .hooks import Callback
 
 __all__ = ("Group", "GroupMixin", "group")
 
@@ -163,7 +162,7 @@ class Group(GroupMixin, Command):
         early = not self.invoke_without_command
         if early:
             ctx.command = self
-            await ArgumentParser(ctx, self).parse()
+            await self._read_arguments(ctx)
         start = ctx.view.index
         subcommand = self._read_subcommand(ctx)
         if early:

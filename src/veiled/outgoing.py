@@ -15,6 +15,7 @@ from .utils import MISSING
 
 if TYPE_CHECKING:
     from .http import HTTPClient
+    from .ui.view import MessageView
 
 MAX_FILES = 10
 
@@ -34,19 +35,61 @@ def embed_body(embeds: Sequence[Embed]) -> list[dict[str, Any]]:
     return [embed.to_dict() for embed in embeds]
 
 
-async def edit_body(
-    http: HTTPClient, content: object, embeds: Sequence[Embed], attachments: Sequence[Attachment | File]
+def view_body(view: MessageView | None) -> list[dict[str, Any]]:
+    """Return the components of a view, or an empty list to remove them."""
+    if view is None:
+        return []
+    if not getattr(view, "_is_message_view", False):
+        raise TypeError(f"view must be a View or a LayoutView, not {type(view).__name__}.")
+    return view.to_components()
+
+
+async def message_body(
+    http: HTTPClient,
+    content: object,
+    embeds: Sequence[Embed],
+    files: Sequence[File],
+    view: MessageView | None,
 ) -> Payload:
+    """Build the part of a new message that lanes and interactions have in common."""
+    body: Payload = {} if content is None else {"content": str(content)}
+    if embeds:
+        body["embeds"] = embed_body(embeds)
+    if view is not None:
+        body["components"] = view_body(view)
+    if files:
+        body["stagedUploadIds"] = await upload_files(http, files)
+    return body
+
+
+async def edit_body(
+    http: HTTPClient,
+    *,
+    content: object,
+    embed: Embed | None,
+    embeds: Sequence[Embed],
+    attachments: Sequence[Attachment | File],
+    view: MessageView | None,
+) -> Payload:
+    """Build an edit. An option that is ``MISSING`` does not change."""
+    if embed is not MISSING:
+        if embeds is not MISSING:
+            raise TypeError("Pass embed or embeds, not both.")
+        embeds = [] if embed is None else [embed]
     body: Payload = {}
     if content is not MISSING:
         body["content"] = "" if content is None else str(content)
     if embeds is not MISSING:
         body["embeds"] = embed_body(embeds)
+    if view is not MISSING:
+        body["components"] = view_body(view)
     if attachments is not MISSING:
         body["attachmentIds"] = [str(item.id) for item in attachments if isinstance(item, Attachment)]
         files = [item for item in attachments if not isinstance(item, Attachment)]
         if files:
             body["stagedUploadIds"] = await upload_files(http, files)
+    if not body:
+        raise TypeError("Pass content, embed, embeds, attachments or view.")
     return body
 
 
@@ -76,10 +119,12 @@ async def _upload(http: HTTPClient, file: File) -> str:
 
 def read_sent(body: object) -> tuple[Payload, list[str]]:
     """Read the answer to a sent message: the message and the files that Veiled did not attach."""
+    return read_object(body, "message"), read_failures(body)
+
+
+def read_failures(body: object) -> list[str]:
     failures = _as_object(body).get("uploadFailures")
-    return read_object(body, "message"), [str(item) for item in failures] if isinstance(
-        failures, list
-    ) else []
+    return [str(item) for item in failures] if isinstance(failures, list) else []
 
 
 def _as_object(body: object) -> Payload:

@@ -8,6 +8,7 @@ from importlib.machinery import ModuleSpec
 from types import MappingProxyType, ModuleType
 from typing import TYPE_CHECKING, Any
 
+from ...callables import maybe_await
 from .errors import (
     ExtensionAlreadyLoaded,
     ExtensionFailed,
@@ -15,7 +16,6 @@ from .errors import (
     ExtensionNotLoaded,
     NoEntryPointError,
 )
-from .hooks import maybe_await
 
 if TYPE_CHECKING:
     from .bot import Bot
@@ -100,6 +100,7 @@ class ExtensionLoader:
         for command in tuple(self._bot.commands):
             if _belongs(command.callback.__module__, name):
                 self._bot.remove_command(command.name)
+        self._bot.tree._remove_module(lambda module: _belongs(module, name))
         self._bot._remove_listeners_of(lambda module: _belongs(module, name))
 
 

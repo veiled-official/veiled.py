@@ -5,7 +5,7 @@ import inspect
 import logging
 from collections.abc import Callable, Coroutine, Iterator, Sequence
 from types import TracebackType
-from typing import Any, ClassVar, Self, TypeVar
+from typing import TYPE_CHECKING, Any, ClassVar, Self, TypeVar
 
 from yarl import URL
 
@@ -23,9 +23,13 @@ from .payload import read_object
 from .room import Room
 from .session import Session, fetch_identity
 from .sharding import Shard
-from .state import ConnectionState, RoomCache
+from .state import ConnectionState, InteractionEvents, RoomCache
 from .user import ClientUser, User
 from .utils import MISSING
+
+if TYPE_CHECKING:
+    from .ui.dynamic import DynamicItem
+    from .ui.view import MessageView
 
 __all__ = ("Client",)
 
@@ -88,6 +92,7 @@ class Client:
             self._http, max_messages=max_messages or 0, allowed_mentions=allowed_mentions
         )
         self._cache = RoomCache(self._state, self._shard.id)
+        self._interactions = InteractionEvents(self, self._state, self._cache)
         self._events = EventDispatcher(self._report_error)
         self._ready = asyncio.Event()
         self._application: AppInfo | None = None
@@ -161,6 +166,36 @@ class Client:
         """Load a user. An unknown ID raises :exc:`NotFound`."""
         return await self._state.users.fetch(id)
 
+    @property
+    def persistent_views(self) -> Sequence[MessageView]:
+        """The views that have no timeout and whose items all have their own ``custom_id``."""
+        return self._state.views.persistent()
+
+    def add_view(self, view: MessageView, *, message_id: int | None = None) -> None:
+        """Handle the components of messages that the bot sent before a restart.
+
+        The view needs ``timeout=None`` and a ``custom_id`` for every item. Without ``message_id`` it handles
+        its items in every message.
+        """
+        if not getattr(view, "_is_message_view", False):
+            raise TypeError(f"Pass a View or a LayoutView, not {type(view).__name__}.")
+        if not view.is_persistent():
+            raise ValueError("A persistent view needs timeout=None and a custom_id for every item.")
+        if view.is_finished():
+            raise ValueError("The view already stopped.")
+        self._state.views.add_persistent(view, message_id)
+
+    def add_dynamic_items(self, *items: type[DynamicItem[Any]]) -> None:
+        """Register the classes of dynamic items."""
+        for item in items:
+            if not hasattr(item, "template"):
+                raise TypeError(f"{item!r} is not a DynamicItem class with a template.")
+        self._state.views.add_dynamic(*items)
+
+    def remove_dynamic_items(self, *items: type[DynamicItem[Any]]) -> None:
+        """Remove the classes of dynamic items."""
+        self._state.views.remove_dynamic(*items)
+
     def is_ready(self) -> bool:
         """Return whether the first room load is complete."""
         return self._ready.is_set()
@@ -229,6 +264,7 @@ class Client:
             intents=self._intents.value,
             shard=self._shard,
             cache=self._cache,
+            interactions=self._interactions,
             gateway_url=self._gateway_url,
             dispatch=self._dispatch,
             on_ready=self._ready.set,

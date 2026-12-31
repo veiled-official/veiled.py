@@ -58,10 +58,13 @@ class HTTPClient:
 
         return await self._limiter.run(route, attempt)
 
-    async def download(self, url: str) -> bytes:
-        """Download a public file without the bot token."""
+    async def download(self, url: str, *, authorize: bool = False) -> bytes:
+        """Download a file. Only ``authorize`` sends the bot token, and only to the Veiled API."""
+        if authorize and URL(url).origin() != self.api_url.origin():
+            raise ClientException("The library sends the bot token only to the Veiled API.")
+        options: dict[str, Any] = {"headers": self._headers, "allow_redirects": False} if authorize else {}
         try:
-            async with self._open_session().get(url, timeout=_FILE_TIMEOUT) as response:
+            async with self._open_session().get(url, timeout=_FILE_TIMEOUT, **options) as response:
                 content = await response.read()
         except TimeoutError as error:
             raise RequestTimeout("The download timed out.") from error

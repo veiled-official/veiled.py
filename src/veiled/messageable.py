@@ -8,8 +8,8 @@ from .history import HistoryQuery, HistoryReader
 from .http import Route
 from .mentions import AllowedMentions
 from .object import Object
-from .outgoing import embed_body, one_or_many, read_sent, upload_files
-from .payload import Payload, read_id, read_objects, read_str
+from .outgoing import message_body, one_or_many, read_sent
+from .payload import read_id, read_objects, read_str
 from .typing_indicator import Typing
 
 if TYPE_CHECKING:
@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from .message import Message, MessageReference, PartialMessage
     from .room import Room
     from .state.connection import ConnectionState
+    from .ui.view import MessageView
 
 __all__ = ("Messageable", "PartialMessageable")
 
@@ -54,16 +55,17 @@ class Messageable:
         allowed_mentions: AllowedMentions | None = None,
         reference: Message | PartialMessage | MessageReference | None = None,
         mention_author: bool | None = None,
+        view: MessageView | None = None,
     ) -> Message:
         """Send a message.
 
         ``reference`` makes the message a reply. ``mention_author`` decides whether the reply notifies the
         author. ``delete_after`` deletes the message after that many seconds. If Veiled publishes the message
-        without some of its files, this method raises :exc:`IncompleteUpload`.
+        without some of its files, this method raises :exc:`IncompleteUpload`. ``view`` adds buttons, menus
+        or a layout.
         """
-        body: Payload = {} if content is None else {"content": str(content)}
-        if all_embeds := one_or_many("embed", embed, embeds):
-            body["embeds"] = embed_body(all_embeds)
+        all_embeds, all_files = one_or_many("embed", embed, embeds), one_or_many("file", file, files)
+        body = await message_body(self._state.http, content, all_embeds, all_files, view)
         mentions = self._state.resolve_mentions(allowed_mentions, mention_author)
         if mentions is not None:
             body["allowed_mentions"] = mentions.to_dict()
@@ -71,11 +73,10 @@ class Messageable:
             body["replyToId"] = str(_message_id(reference))
         if self._thread_id is not None:
             body["threadId"] = str(self._thread_id)
-        if all_files := one_or_many("file", file, files):
-            body["stagedUploadIds"] = await upload_files(self._state.http, all_files)
         route = Route("POST", "/lanes/{lane_id}/messages", lane_id=self._lane_id)
         data, failures = read_sent(await self._state.http.request(route, json=body))
         message = await self._state.create_message(self, data)
+        self._state.views.watch(view, message.id)
         if delete_after is not None:
             await message.delete(delay=delete_after)
         if failures:

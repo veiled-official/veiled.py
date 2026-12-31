@@ -3,11 +3,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, TypeVar
 
+from ...access import MemberAccess, fetch_lane_permissions, fetch_member_access, missing_permissions
+from ...callables import Callback, maybe_await, require_coroutine
 from ...errors import ClientException
 from ...permissions import Permissions
 from ...room import Room
 from ...user import User
-from .access import MemberAccess, fetch_lane_permissions, fetch_member_access
 from .context import Context
 from .cooldowns import BucketType, Cooldown, CooldownMapping, MaxConcurrency
 from .core import Command
@@ -24,7 +25,7 @@ from .errors import (
     NotOwner,
     NSFWLaneRequired,
 )
-from .hooks import Callback, InvokeHooks, maybe_await, require_coroutine
+from .hooks import InvokeHooks
 
 if TYPE_CHECKING:
     from collections.abc import Hashable
@@ -185,7 +186,7 @@ def has_permissions(**perms: bool) -> Check:
 
     async def predicate(ctx: Context[Any]) -> bool:
         granted = await fetch_lane_permissions(ctx, _require_room(ctx), ctx.author.id)
-        if missing := _missing(granted, perms):
+        if missing := missing_permissions(granted, perms):
             raise MissingPermissions(missing)
         return True
 
@@ -198,7 +199,7 @@ def bot_has_permissions(**perms: bool) -> Check:
 
     async def predicate(ctx: Context[Any]) -> bool:
         granted = await fetch_lane_permissions(ctx, _require_room(ctx), _bot_user(ctx).id)
-        if missing := _missing(granted, perms):
+        if missing := missing_permissions(granted, perms):
             raise BotMissingPermissions(missing)
         return True
 
@@ -210,7 +211,7 @@ def has_room_permissions(**perms: bool) -> Check:
     Permissions(**perms)
 
     async def predicate(ctx: Context[Any]) -> bool:
-        if missing := _missing((await _author_access(ctx)).permissions, perms):
+        if missing := missing_permissions((await _author_access(ctx)).permissions, perms):
             raise MissingPermissions(missing)
         return True
 
@@ -222,7 +223,7 @@ def bot_has_room_permissions(**perms: bool) -> Check:
     Permissions(**perms)
 
     async def predicate(ctx: Context[Any]) -> bool:
-        if missing := _missing((await _bot_access(ctx)).permissions, perms):
+        if missing := missing_permissions((await _bot_access(ctx)).permissions, perms):
             raise BotMissingPermissions(missing)
         return True
 
@@ -304,9 +305,3 @@ async def _author_access(ctx: Context[Any]) -> MemberAccess:
 
 async def _bot_access(ctx: Context[Any]) -> MemberAccess:
     return await fetch_member_access(ctx, _require_room(ctx), _bot_user(ctx).id)
-
-
-def _missing(granted: Permissions, perms: dict[str, bool]) -> list[str]:
-    if granted.administrator:
-        granted = Permissions.all()
-    return [name for name, wanted in perms.items() if getattr(granted, name) != wanted]

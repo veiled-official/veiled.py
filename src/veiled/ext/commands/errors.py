@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 from ...errors import ClientException, VeiledException
 
 if TYPE_CHECKING:
+    from ...app_commands import AppCommandError
     from .cooldowns import BucketType, Cooldown
     from .flags import Flag
     from .parameters import Parameter
@@ -38,6 +39,7 @@ __all__ = (
     "ExtensionNotFound",
     "ExtensionNotLoaded",
     "FlagError",
+    "HybridCommandError",
     "InvalidEndOfQuotedStringError",
     "LaneNotFound",
     "MaxConcurrencyReached",
@@ -95,6 +97,14 @@ class CommandInvokeError(CommandError):
     def __init__(self, error: Exception) -> None:
         self.original = error
         super().__init__(f"Command raised an exception: {type(error).__name__}: {error}")
+
+
+class HybridCommandError(CommandError):
+    """The slash command of a hybrid command failed before the callback. ``original`` holds the error."""
+
+    def __init__(self, original: AppCommandError) -> None:
+        self.original = original
+        super().__init__(f"Hybrid command raised an error: {type(original).__name__}: {original}")
 
 
 class ConversionError(CommandError):

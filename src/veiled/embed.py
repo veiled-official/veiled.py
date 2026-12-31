@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import json
 from datetime import UTC, datetime
 from typing import Any, NamedTuple, Self
 
@@ -230,7 +231,10 @@ def read_embed(data: Payload) -> Embed:
         return optional_str(data, key) or None
 
     color = text("color")
-    fields = [field for field in data.get("fields") or () if isinstance(field, dict)]
+    found = data.get("fields") or ()
+    fields = [
+        field for field in (json.loads(found) if isinstance(found, str) else found) if isinstance(field, dict)
+    ]
     return Embed.from_dict(
         {
             "title": text("title"),

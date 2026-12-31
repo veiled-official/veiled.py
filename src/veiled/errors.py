@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from .message import Message
+    from .interactions import EphemeralMessage, Interaction
+    from .message import Message, PartialMessage
 
 __all__ = (
     "ClientException",
@@ -12,6 +13,7 @@ __all__ = (
     "GatewayNotFound",
     "HTTPException",
     "IncompleteUpload",
+    "InteractionResponded",
     "InvalidData",
     "LoginFailure",
     "NotFound",
@@ -47,10 +49,20 @@ class IncompleteUpload(ClientException):
     ``message`` is the published message and ``failures`` holds the error texts.
     """
 
-    def __init__(self, message: Message, failures: list[str]) -> None:
+    def __init__(self, message: Message | PartialMessage | EphemeralMessage, failures: list[str]) -> None:
         self.message = message
         self.failures = failures
         super().__init__(f"Veiled published the message without {len(failures)} files: {'; '.join(failures)}")
+
+
+class InteractionResponded(ClientException):
+    """The bot already answered the interaction. Use ``interaction.followup`` or
+    :meth:`Interaction.edit_original_response`.
+    """
+
+    def __init__(self, interaction: Interaction[Any]) -> None:
+        self.interaction = interaction
+        super().__init__("This interaction already has an answer. Use interaction.followup to send more.")
 
 
 class LoginFailure(ClientException):

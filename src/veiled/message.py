@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 from .attachment import Attachment
 from .embed import Embed, read_embed
 from .emoji import PartialEmoji
+from .errors import IncompleteUpload
 from .http import Route
 from .markup import restore_mentions
 from .messageable import Messageable
@@ -23,6 +24,7 @@ if TYPE_CHECKING:
     from .role import Role
     from .room import Room
     from .state.connection import ConnectionState
+    from .ui.view import MessageView
     from .user import User
 
 __all__ = ("Message", "MessageReference", "PartialMessage")
@@ -74,23 +76,24 @@ class PartialMessage(Object):
         embeds: Sequence[Embed] = MISSING,
         attachments: Sequence[Attachment | File] = MISSING,
         delete_after: float | None = None,
+        view: MessageView | None = MISSING,
     ) -> Message:
         """Edit the message and return the new version. An option that you leave out does not change.
 
         ``content=None`` removes the text and ``embed=None`` removes the embeds. ``attachments`` is the
-        complete new list: attachments to keep and files to add.
+        complete new list: attachments to keep and files to add. ``view=None`` removes the components.
         """
-        if embed is not MISSING and embeds is not MISSING:
-            raise TypeError("Pass embed or embeds, not both.")
-        if embed is not MISSING:
-            embeds = [] if embed is None else [embed]
-        body = await edit_body(self._state.http, content, embeds, attachments)
-        if not body:
-            raise TypeError("Pass content, embed, embeds or attachments.")
-        data, _ = read_sent(await self._request("PATCH", "", json=body))
+        body = await edit_body(
+            self._state.http, content=content, embed=embed, embeds=embeds, attachments=attachments, view=view
+        )
+        data, failures = read_sent(await self._request("PATCH", "", json=body))
         message = await self._state.create_message(self.lane, data)
+        if view is not MISSING:
+            self._state.views.watch(view, message.id)
         if delete_after is not None:
             await message.delete(delay=delete_after)
+        if failures:
+            raise IncompleteUpload(message, failures)
         return message
 
     async def delete(self, *, delay: float | None = None) -> None:
@@ -148,8 +151,9 @@ class PartialMessage(Object):
 class Message(PartialMessage):
     """A message.
 
-    Without the ``message_content`` intent, the gateway sends no ``content``, ``embeds`` and ``attachments``.
-    They are empty then.
+    Without the ``message_content`` intent, the gateway sends no ``content``, ``embeds``, ``attachments`` and
+    ``components``. They are empty then. ``components`` holds the data of the API.
+    :meth:`veiled.ui.View.from_message` turns it into objects.
     """
 
     def __init__(self, *, state: ConnectionState, lane: Messageable, data: Payload, author: User) -> None:
@@ -158,6 +162,7 @@ class Message(PartialMessage):
         self.content = ""
         self.embeds: list[Embed] = []
         self.attachments: list[Attachment] = []
+        self.components: list[Payload] = []
         self.reactions: list[Reaction] = []
         self.mentions: list[User] = []
         self.webhook_id = optional_id(data, "webhookId")
@@ -175,6 +180,8 @@ class Message(PartialMessage):
             self.embeds = [read_embed(item) for item in read_objects(data, "embeds")]
         if "attachments" in data:
             self.attachments = [Attachment(self._state, item) for item in read_objects(data, "attachments")]
+        if "components" in data:
+            self.components = read_objects(data, "components")
         if "reactions" in data:
             self._replace_reactions(read_objects(data, "reactions"))
         if "Mention" in data:
@@ -270,7 +277,7 @@ class Message(PartialMessage):
 
     def _visible_state(self) -> tuple[object, ...]:
         attachments = [item.id for item in self.attachments]
-        return (self.content, self.embeds, attachments, self.pinned, self.edited_at)
+        return (self.content, self.embeds, attachments, self.components, self.pinned, self.edited_at)
 
     def __repr__(self) -> str:
         return f"<Message id={self.id} lane={self.lane!r} author={self.author!r}>"

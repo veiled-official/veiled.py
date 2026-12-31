@@ -1,14 +1,18 @@
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, Any, Generic, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, Self, TypeVar
 
+from ...enums import InteractionType
+from ...errors import ClientException, UnsupportedFeature
 from ...http import Route
 from ...message import Message
 from ...messageable import Messageable
+from .deferral import Deferral
 from .view import StringView
 
 if TYPE_CHECKING:
+    from ...interactions import Interaction
     from ...room import Room
     from ...user import ClientUser, User
     from .bot import Bot
@@ -33,6 +37,7 @@ class Context(Messageable, Generic[BotT]):
         prefix: str | None = None,
         command: Command | None = None,
         invoked_with: str | None = None,
+        interaction: Interaction[BotT] | None = None,
     ) -> None:
         self.message = message
         self.bot = bot
@@ -40,6 +45,7 @@ class Context(Messageable, Generic[BotT]):
         self.prefix = prefix
         self.command = command
         self.invoked_with = invoked_with
+        self.interaction = interaction
         self.invoked_parents: list[str] = []
         self.invoked_subcommand: Command | None = None
         self.subcommand_passed: str | None = None
@@ -50,6 +56,25 @@ class Context(Messageable, Generic[BotT]):
         self.kwargs: dict[str, Any] = {}
         self._state = message._state
         self._loaded: dict[str, Any] = {}
+        self._option_values: dict[str, Any] | None = None
+
+    @classmethod
+    def from_interaction(cls, interaction: Interaction[BotT], /) -> Self:
+        """Create the context of a slash command.
+
+        ``message`` does not exist on Veiled. It holds only the user, the lane and the time.
+        """
+        if interaction.type is not InteractionType.application_command:
+            raise ValueError("Only an application command has a context.")
+        message = Message(
+            state=interaction._state,
+            lane=interaction.lane,
+            data={"id": interaction.id},
+            author=interaction.user,
+        )
+        return cls(
+            message=message, bot=interaction.client, view=StringView(""), prefix="/", interaction=interaction
+        )
 
     @property
     def _lane_id(self) -> int:
@@ -107,8 +132,43 @@ class Context(Messageable, Generic[BotT]):
             self._loaded[route.path] = await self._state.http.request(route)
         return self._loaded[route.path]
 
-    async def reply(self, content: object = None, **options: Any) -> Message:
-        """Reply to the message. The options are those of :meth:`send`."""
+    async def defer(self, *, ephemeral: bool = False) -> None:
+        """Defer the answer of a slash command. A text command needs no deferral, so nothing happens."""
+        if self.interaction is not None:
+            await self.interaction.response.defer(ephemeral=ephemeral)
+
+    def typing(self, *, ephemeral: bool = False) -> Any:
+        """Show that the bot types. For a slash command, defer the answer instead."""
+        if self.interaction is None or self.interaction.is_expired():
+            return super().typing()
+        return Deferral(self.interaction, ephemeral=ephemeral)
+
+    async def send(self, content: object = None, *, ephemeral: bool = False, **options: Any) -> Any:
+        """Send a message, or answer the slash command. The options are those of :meth:`Messageable.send`.
+
+        ``ephemeral`` works only for a slash command. A text command sends a normal message.
+        ``allowed_mentions``, ``reference`` and ``mention_author`` work only for a text command.
+        """
+        interaction = self.interaction
+        if interaction is None:
+            return await super().send(content, **options)
+        if interaction.is_expired():
+            if ephemeral:
+                raise ClientException("The interaction expired, so a private message is no longer possible.")
+            return await super().send(content, **options)
+        for name in ("allowed_mentions", "reference", "mention_author"):
+            if options.pop(name, None) is not None:
+                raise UnsupportedFeature(f"Veiled does not support {name} in an answer to a slash command.")
+        if interaction.response.is_done():
+            return await interaction.followup.send(content, ephemeral=ephemeral, **options)
+        answer = await interaction.response.send_message(content, ephemeral=ephemeral, **options)
+        return answer.resource
+
+    async def reply(self, content: object = None, **options: Any) -> Any:
+        """Reply to the message, or answer the slash command. The options are those of :meth:`send`."""
+        if self.interaction is not None:
+            return await self.send(content, **options)
+        options.pop("ephemeral", None)
         return await self.message.reply(content, **options)
 
     async def invoke(self, command: Command, /, *args: Any, **kwargs: Any) -> Any:

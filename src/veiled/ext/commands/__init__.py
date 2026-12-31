@@ -11,9 +11,11 @@ from .cooldowns import *
 from .core import *
 from .errors import *
 from .flags import *
+from .group_cog import *
 from .groups import *
 from .help import *
 from .help_pages import *
+from .hybrid import *
 from .model_converters import *
 from .paginator import *
 from .parameters import *
@@ -32,15 +34,10 @@ _RENAMED = {
 _MISSING = frozenset(
     (
         "AutoShardedBot",
-        "GroupCog",
-        "HybridCommand",
-        "HybridGroup",
         "InviteConverter",
         "MemberConverter",
         "ThreadConverter",
         "dm_only",
-        "hybrid_command",
-        "hybrid_group",
     )
 )
 

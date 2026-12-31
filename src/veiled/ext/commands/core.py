@@ -6,20 +6,12 @@ from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any, Literal, Self, TypeVar, get_args, get_origin
 
 from ...attachment import Attachment
+from ...callables import Callback, call_bound, is_method, maybe_await, require_coroutine
 from .arguments import ArgumentParser
 from .converter import Greedy, is_optional, unwrap_annotated
 from .cooldowns import Cooldown, CooldownMapping, MaxConcurrency, invoked_at
 from .errors import CheckFailure, CommandError, CommandInvokeError, DisabledCommand
-from .hooks import (
-    Callback,
-    InvokeHooks,
-    call_bound,
-    is_method,
-    maybe_await,
-    require_coroutine,
-    run_after,
-    run_before,
-)
+from .hooks import InvokeHooks, run_after, run_before
 from .parameters import Parameter, read_parameters
 
 if TYPE_CHECKING:
@@ -230,6 +222,9 @@ class Command:
         finally:
             ctx.command = original
 
+    async def _read_arguments(self, ctx: Context[Any]) -> None:
+        await ArgumentParser(ctx, self).parse()
+
     async def _prepare(self, ctx: Context[Any]) -> None:
         ctx.command = self
         if not await self.can_run(ctx):
@@ -237,13 +232,12 @@ class Command:
         if self._concurrency is not None:
             await self._concurrency.acquire(ctx)
         try:
-            parser = ArgumentParser(ctx, self)
             if self.cooldown_after_parsing:
-                await parser.parse()
+                await self._read_arguments(ctx)
             if self._cooldowns is not None:
                 await self._cooldowns.check(ctx)
             if not self.cooldown_after_parsing:
-                await parser.parse()
+                await self._read_arguments(ctx)
             await run_before(ctx)
         except BaseException:
             if self._concurrency is not None:
@@ -277,7 +271,7 @@ class Command:
     async def reinvoke(self, ctx: Context[Any], /, *, call_hooks: bool = False) -> None:
         """Read the arguments and call the callback without checks and cooldowns."""
         ctx.command = self
-        await ArgumentParser(ctx, self).parse()
+        await self._read_arguments(ctx)
         await self._call_again(ctx, call_hooks)
 
     async def _call_again(self, ctx: Context[Any], call_hooks: bool) -> None:

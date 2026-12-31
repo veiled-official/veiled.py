@@ -1,21 +1,16 @@
 from __future__ import annotations
 
 import inspect
-import sys
 from collections.abc import Callable
-from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, get_type_hints
+from typing import TYPE_CHECKING, Any
 
-from ...errors import ClientException
+from ...callables import read_signature
 from .errors import NoPrivateMessage
 
 if TYPE_CHECKING:
     from .context import Context
 
 __all__ = ("Author", "CurrentLane", "CurrentRoom", "Parameter", "param", "parameter")
-
-if sys.version_info >= (3, 14):
-    from annotationlib import Format
 
 EMPTY = inspect.Parameter.empty
 
@@ -71,10 +66,10 @@ class _ParameterOptions:
     def __init__(self, **options: Any) -> None:
         self.options = options
 
-    def build(self, source: inspect.Parameter, annotation: Any) -> Parameter:
+    def build(self, source: inspect.Parameter) -> Parameter:
         options = dict(self.options)
         converter = options.pop("converter")
-        chosen = annotation if converter is EMPTY else converter
+        chosen = source.annotation if converter is EMPTY else converter
         return Parameter(source.name, source.kind, annotation=chosen, **options)
 
 
@@ -116,28 +111,13 @@ CurrentRoom = parameter(default=_current_room, displayed_default="<this room>")
 
 def read_parameters(callback: Callable[..., Any], *, skip: int) -> dict[str, Parameter]:
     """Return the parameters of a callback that the user fills in."""
-    function = inspect.unwrap(callback)
-    signature = _signature(callback)
-    found = list(signature.parameters.values())
-    if len(found) < skip:
-        raise ClientException(f"The callback of {callback.__name__!r} needs a ctx parameter.")
-    return {item.name: _read_parameter(item, function) for item in found[skip:]}
+    found = read_signature(callback, skip=skip, first="ctx")
+    return {item.name: _read_parameter(item) for item in found}
 
 
-def _signature(callback: Callable[..., Any]) -> inspect.Signature:
-    if sys.version_info >= (3, 14):
-        return inspect.signature(callback, annotation_format=Format.FORWARDREF)
-    return inspect.signature(callback)
-
-
-def _read_parameter(source: inspect.Parameter, function: Any) -> Parameter:
+def _read_parameter(source: inspect.Parameter) -> Parameter:
     if source.kind is source.VAR_KEYWORD:
         raise TypeError(f"A command cannot have a **{source.name} parameter.")
-    annotation = source.annotation
-    if annotation is not EMPTY:
-        holder = SimpleNamespace(__annotations__={source.name: annotation})
-        namespace = getattr(function, "__globals__", {})
-        annotation = get_type_hints(holder, globalns=namespace, include_extras=True)[source.name]
     if isinstance(source.default, _ParameterOptions):
-        return source.default.build(source, annotation)
-    return Parameter(source.name, source.kind, default=source.default, annotation=annotation)
+        return source.default.build(source)
+    return Parameter(source.name, source.kind, default=source.default, annotation=source.annotation)

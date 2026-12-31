@@ -30,6 +30,16 @@ class LaneType(Enum):
         return cls.unknown
 
 
+LANE_TYPE_NUMBERS = {
+    LaneType.text: 0,
+    LaneType.voice: 2,
+    LaneType.category: 4,
+    LaneType.stage: 13,
+    LaneType.forum: 15,
+    LaneType.media: 16,
+}
+
+
 class Lane(Object):
     """Base class of every lane in a room."""
 

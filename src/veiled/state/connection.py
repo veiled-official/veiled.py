@@ -13,6 +13,7 @@ from ..payload import Payload, read_object, read_str, read_thread_id
 from ..user import User
 from .messages import MessageCache
 from .users import UserStore
+from .views import ViewStore
 
 if TYPE_CHECKING:
     from ..http import HTTPClient
@@ -32,6 +33,8 @@ class ConnectionState:
         self.user: ClientUser | None = None
         self.users = UserStore(self)
         self.messages = MessageCache(max_messages)
+        self.views = ViewStore()
+        self._warned_about_mentions = False
         self._scheduled: set[asyncio.Task[None]] = set()
 
     def create_partial_message(self, lane: Messageable, message_id: int) -> PartialMessage:
@@ -57,12 +60,22 @@ class ConnectionState:
             mentions = (mentions or AllowedMentions()).merge(AllowedMentions(replied_user=mention_author))
         return mentions
 
+    def warn_about_mentions(self) -> None:
+        """Say once that the default limits do not apply to answers of interactions."""
+        if self.allowed_mentions is not None and not self._warned_about_mentions:
+            self._warned_about_mentions = True
+            _log.warning(
+                "Veiled has no allowed_mentions for answers to interactions. The default of the client does "
+                "not limit the mentions in them."
+            )
+
     def schedule(self, delay: float, action: Callable[[], Awaitable[None]]) -> None:
         task = asyncio.create_task(self._run_later(delay, action))
         self._scheduled.add(task)
         task.add_done_callback(self._scheduled.discard)
 
     async def close(self) -> None:
+        self.views.close()
         for task in self._scheduled:
             task.cancel()
         if self._scheduled:
