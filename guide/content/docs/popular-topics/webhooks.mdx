@@ -1,0 +1,44 @@
+---
+title: Webhooks
+description: Send messages with another name and picture.
+---
+
+A webhook sends messages to one lane. Each message can have its own name and picture, so it is a good choice for build results and alerts.
+
+## Creating a webhook
+
+```python
+webhook = await text_lane.create_webhook(name="Builds")
+await webhook.send("Build passed", username="CI")
+```
+
+The bot needs the `manage_webhooks` permission.
+
+<Callout type="warn" title="Save the URL now">
+  `webhook.url` exists only after `create_webhook()` or `reset_url()`. Anyone who has the URL can write in the lane, so keep it secret.
+</Callout>
+
+## Finding a webhook
+
+```python
+for webhook in await text_lane.webhooks():
+    print(webhook.id, webhook.name)
+
+saved = await client.fetch_webhook(webhook_id)
+await saved.send("The backup is complete")
+```
+
+## Changing and deleting
+
+```python
+await webhook.edit(name="Releases")
+await webhook.delete()
+```
+
+## Without a bot
+
+`Webhook.send()` needs a bot that is logged in, and there is no `Webhook.from_url()`. A script without a bot can send a request to the URL itself. The [Veiled docs](https://docs.veiled.lol/) describe the format.
+
+<Callout>
+  A webhook message has no `allowed_mentions`. Do not repeat the text of a user there without a check.
+</Callout>

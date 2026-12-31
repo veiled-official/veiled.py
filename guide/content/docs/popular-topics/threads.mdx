@@ -1,0 +1,66 @@
+---
+title: Threads
+description: Start, find and archive threads.
+---
+
+A thread keeps one subject apart from the rest of the lane.
+
+## Starting a thread
+
+A thread starts from a message:
+
+```python
+thread = await message.create_thread(name="Help with the installation")
+await thread.send("Tell me what you see.")
+```
+
+Set `private=True` for a private thread, and add the people who can see it:
+
+```python
+starter = await text_lane.send("A new ticket")
+ticket = await starter.create_thread(name="Ticket 12", private=True)
+await ticket.add_user(member)
+```
+
+## Forum lanes
+
+In a forum lane, each post is a thread. It needs a first message instead of a start message:
+
+```python
+post = await forum.create_thread(name="Ideas for June", content="Write yours below")
+await post.thread.send("I will read them on Friday.")
+```
+
+`await forum.fetch_tags()` returns the tags of the forum. Pass them as `applied_tags`.
+
+## Finding threads
+
+```python
+async for thread in text_lane.active_threads():
+    print(thread.name)
+
+async for thread in text_lane.archived_threads(limit=20):
+    print(thread.name)
+```
+
+If you know the ID, use `await room.fetch_thread(thread_id)`.
+
+## Messages in a thread
+
+```python
+messages = [message async for message in thread.history(limit=50)]
+```
+
+The history of a thread starts with the oldest message. The history of a lane leaves out messages in threads.
+
+In `on_message`, `message.lane` is the thread, and `message.lane.parent` is the lane.
+
+## Closing a thread
+
+```python
+await thread.edit(archived=True, locked=True)
+```
+
+<Callout type="error" title="Do not delete a thread to close it">
+  `thread.delete()` removes the thread and its messages. Archive the thread instead.
+</Callout>

@@ -1,0 +1,40 @@
+---
+title: Reconnects and replay
+description: What happens when the connection drops.
+---
+
+The client connects again by itself. It then loads its cache again and fires `on_resumed`. The Veiled docs explain the connection itself in [Gateway](https://docs.veiled.lol/gateway).
+
+```python
+@client.event
+async def on_disconnect():
+    print("Disconnected")
+
+
+@client.event
+async def on_resumed():
+    print("Connected again")
+```
+
+## What you can miss
+
+After a reconnect, the gateway sends some missed events again. New messages are not among them. Use `history()` to find those:
+
+```python
+async for message in text_lane.history(after=last_message, limit=None):
+    print(message.id)
+```
+
+For rooms, lanes and roles, the client compares the old cache with the new one. It then fires the events for the differences.
+
+## Events that arrive twice
+
+The client tells Veiled that it received a replayed event after your handlers finish. This also happens when a handler fails. After a restart, the bot can receive the same event again, so your code must accept that.
+
+<Callout type="warn">
+  A handler that never finishes stops the replay of later events. Start long work with `asyncio.create_task()` or as a [background task](/popular-topics/tasks).
+</Callout>
+
+## Stopping the bot
+
+Press Ctrl+C, or call `await client.close()`. The client does not wait for handlers that are running.

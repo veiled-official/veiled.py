@@ -1,0 +1,63 @@
+---
+title: Common errors
+description: Find the cause of an error and handle it.
+---
+
+All errors of the library extend `veiled.VeiledException`.
+
+## When Veiled refuses a request
+
+`HTTPException` means that Veiled refused a request. It has `status` and `text`. `Forbidden` (403) and `NotFound` (404) are more exact:
+
+```python
+try:
+    await text_lane.send("Hello")
+except veiled.Forbidden:
+    print("The bot cannot write in this lane.")
+except veiled.HTTPException as error:
+    print(error.status, error.text)
+```
+
+The [endpoint list](https://docs.veiled.lol/endpoints) in the Veiled docs shows what each route needs.
+
+## Errors in your handlers
+
+An error in an event handler does not stop the bot. The library writes it to the log. To do something else, write your own `on_error`:
+
+```python
+import sys
+
+
+@client.event
+async def on_error(event: str, *args: object, **kwargs: object):
+    print(event, sys.exception())
+```
+
+Commands have their own handlers: see [slash commands](/slash-commands/permissions#telling-the-person) and [text commands](/text-commands/checks#errors).
+
+## Errors that you will see
+
+| Error | Cause | Fix |
+| --- | --- | --- |
+| `LoginFailure` | The token is wrong | Copy the token again. Check the environment variable |
+| `PrivilegedIntentsRequired` | You ask for an intent that Veiled did not approve | Request it, or turn the intent off |
+| `InteractionResponded` | You answered an interaction twice | Use `interaction.followup` |
+| `UnsupportedFeature` | Veiled or the library does not have this feature | Read the message of the error |
+| `TypeError` about an option | The option does not exist in Veiled | Remove the option |
+| `RequestTimeout` | Veiled did not answer in time | Check first whether the action happened. Then try again |
+| `IncompleteUpload` | Veiled published the message without some files | Read `error.failures`. Do not send the message again |
+| `RateLimited` | Veiled asks for a wait above 60 seconds | Send fewer requests |
+
+## Rate limits
+
+Veiled counts 5 messages in 5 seconds for the whole bot, not for each lane. The client waits and sends again after a 429 answer, so you do not need your own code for it.
+
+## Logs
+
+`client.run()` writes logs to the terminal. If you use `client.start()`, set up logging yourself:
+
+```python
+import logging
+
+logging.basicConfig(level=logging.INFO)
+```

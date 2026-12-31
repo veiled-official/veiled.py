@@ -1,0 +1,31 @@
+---
+title: Autocomplete
+description: Suggest values while a person types.
+---
+
+Autocomplete suggests values that you calculate while the person types. Use it when a fixed list of choices is too long or changes often.
+
+```python
+CITIES = ["Amsterdam", "Athens", "Berlin", "Delhi", "Dublin", "Tokyo"]
+
+
+@tree.command(description="Shows the time in a city")
+async def time(interaction: veiled.Interaction, city: str):
+    await interaction.response.send_message(f"You chose {city}.")
+
+
+@time.autocomplete("city")
+async def suggest_city(interaction: veiled.Interaction, current: str):
+    matches = [name for name in CITIES if name.lower().startswith(current.lower())]
+    return [app_commands.Choice(name=name, value=name) for name in matches[:25]]
+```
+
+Your function receives the text that the person typed. Return at most 25 choices.
+
+`interaction.namespace` contains the other options that the person already filled in, such as `interaction.namespace.country`.
+
+<Callout type="warn">
+  Veiled waits less than 3 seconds for the answer. Keep the values in memory, or cache them.
+</Callout>
+
+A person can ignore the suggestions and send other text. Check the value again when the command runs.

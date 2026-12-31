@@ -1,0 +1,83 @@
+---
+title: Event handling
+description: Listen for events and see which events exist.
+---
+
+Veiled tells your bot what happens through events. An event handler is an `async` function with the name of the event:
+
+```python
+@client.event
+async def on_lane_create(lane: veiled.Lane):
+    print(f"{lane.name} is new in {lane.room.name}")
+```
+
+In a class that extends `Client`, write the handler as a method, as `on_ready` in [The main file](/your-app/main-file).
+
+Most events need an intent. If an event never arrives, look at [Gateway intents](/popular-topics/intents) first.
+
+## Several handlers for one event
+
+`@client.event` allows one handler for each event. With `commands.Bot`, use `@bot.listen()` to add more:
+
+```python
+@bot.listen("on_message")
+async def count_messages(message: veiled.Message):
+    print(message.id)
+```
+
+In a cog, use `@commands.Cog.listener()`:
+
+```python title="cogs/welcome.py"
+import veiled
+from veiled.ext import commands
+
+
+class Welcome(commands.Cog):
+    @commands.Cog.listener()
+    async def on_member_join(self, member: veiled.Member):
+        await member.send(f"Welcome to {member.room.name}!")
+
+
+async def setup(bot: commands.Bot):
+    await bot.add_cog(Welcome())
+```
+
+<Callout type="warn">
+  If you write your own `on_message` with `@bot.event`, call `await bot.process_commands(message)` in it. Without that call, text commands stop.
+</Callout>
+
+## All events
+
+| Event | When it fires |
+| --- | --- |
+| `on_ready` | The bot is connected and its cache is loaded |
+| `on_connect`, `on_disconnect` | The connection opened or closed |
+| `on_resumed` | The connection returned and the cache is loaded again |
+| `on_interaction` | A member used a command, a component or a form |
+| `on_message`, `on_message_delete` | A message was sent or deleted |
+| `on_message_edit` | A message changed. Your handler receives the old and the new message |
+| `on_bulk_message_delete` | Several messages were deleted together |
+| `on_reaction_add`, `on_reaction_remove` | A reaction changed. Your handler receives the reaction and the user |
+| `on_reaction_clear`, `on_reaction_clear_emoji` | All reactions, or those of one emoji, were removed |
+| `on_room_join`, `on_room_update`, `on_room_remove` | The bot joined a room, the room changed, or the bot left it |
+| `on_lane_create`, `on_lane_update`, `on_lane_delete` | A lane changed |
+| `on_role_create`, `on_role_update`, `on_role_delete` | A role changed |
+| `on_member_join`, `on_member_remove`, `on_member_update` | A member joined, left or changed |
+| `on_member_ban`, `on_member_unban` | A ban was added or removed. Your handler receives the room and the user |
+| `on_presence_update` | The status or activity of a member changed |
+| `on_thread_create`, `on_thread_update`, `on_thread_delete` | A thread changed |
+| `on_thread_member_join`, `on_thread_member_remove` | A member joined or left a thread |
+| `on_invite_create`, `on_invite_update`, `on_invite_delete` | An invite changed |
+| `on_webhooks_update` | A webhook of a lane changed. Your handler receives the lane |
+| `on_scheduled_event_create`, `on_scheduled_event_update` | A scheduled event is new or changed |
+| `on_scheduled_event_user_add`, `on_scheduled_event_user_remove` | A user answered a scheduled event, or withdrew the answer |
+| `on_command_error` | A text command failed. Only with `commands.Bot` |
+| `on_app_command_completion` | A slash command finished without an error |
+| `on_error` | One of your event handlers failed |
+| `on_socket_event` | The gateway sent an event of any type. Your handler receives its name and its data |
+
+Messages, reactions and threads also have events that start with `on_raw_`. They fire when the message or thread is not in the cache. [Cache and fetching](/popular-topics/cache#raw-events) explains them.
+
+<Callout>
+  A handler for an event that the library does not have raises `UnsupportedFeature` immediately. It never stays silent.
+</Callout>

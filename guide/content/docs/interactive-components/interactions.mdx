@@ -1,0 +1,117 @@
+---
+title: Component interactions
+description: Decide who can click, and keep buttons working.
+---
+
+When somebody uses a button or a menu, your method runs. Veiled shows loading dots on the button until you answer.
+
+<Chat label="A button that waits for the bot">
+  <Message>
+    <p>Do you want to join?</p>
+    <Row>
+      <Button variant="success" loading>Yes</Button>
+      <Button variant="danger" disabled>No</Button>
+    </Row>
+  </Message>
+</Chat>
+
+## Ways to answer
+
+These methods are on `interaction.response`. Use one of them within 3 seconds:
+
+| Method | What happens |
+| --- | --- |
+| `edit_message()` | Changes the message that has the component |
+| `send_message()` | Sends a new message |
+| `defer()` | Accepts the click and changes nothing |
+| `defer(thinking=True)` | Accepts the click. You send the answer later |
+| `send_modal()` | Opens a [form](/other-interactions/modals) |
+
+## Who can click
+
+On a public message, everybody can click. Use `interaction_check()` to accept one person only:
+
+```python
+class OwnView(ui.View):
+    def __init__(self, owner: veiled.User):
+        super().__init__(timeout=60)
+        self.owner = owner
+
+    async def interaction_check(self, interaction: veiled.Interaction, /) -> bool:
+        if interaction.user == self.owner:
+            return True
+        await interaction.response.send_message("This is not your menu.", ephemeral=True)
+        return False
+```
+
+## After the timeout
+
+A view stops when nobody uses it for 180 seconds. Change this with `timeout`. To edit the message at that moment, save it first:
+
+```python
+class Vote(ui.View):
+    message: veiled.Message | None = None
+
+    @ui.button(label="Join")
+    async def join(self, interaction: veiled.Interaction, button: ui.Button):
+        await interaction.response.send_message("You are in.", ephemeral=True)
+
+    async def on_timeout(self):
+        if self.message is not None:
+            await self.message.edit(content="The vote is closed", view=None)
+
+
+view = Vote()
+view.message = await lane.send("Who joins on Friday?", view=view)
+```
+
+## Buttons that always work
+
+A normal view stops when your bot restarts. For a panel that must work for months, make a persistent view. It has no timeout, and each item has a `custom_id` that you choose:
+
+```python
+class Panel(ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @ui.button(label="Open a ticket", custom_id="ticket:open")
+    async def open_ticket(self, interaction: veiled.Interaction, button: ui.Button):
+        await interaction.response.send_message("Opening a ticket", ephemeral=True)
+
+
+class MyClient(veiled.Client):
+    async def setup_hook(self):
+        self.add_view(Panel())
+```
+
+## Values in the custom ID
+
+If each button belongs to something else, such as a ticket, put the ID in the `custom_id` and read it with `ui.DynamicItem`:
+
+```python
+import re
+from typing import Any
+
+
+class CloseButton(ui.DynamicItem[ui.Button[Any]], template=r"ticket:close:(?P<id>[0-9]+)"):
+    def __init__(self, thread_id: int):
+        super().__init__(ui.Button(label="Close", custom_id=f"ticket:close:{thread_id}"))
+        self.thread_id = thread_id
+
+    @classmethod
+    async def from_custom_id(cls, interaction: veiled.Interaction, item: ui.Item[Any], match: re.Match[str], /):
+        return cls(int(match["id"]))
+
+    async def callback(self, interaction: veiled.Interaction):
+        await interaction.response.send_message(f"Closing {self.thread_id}", ephemeral=True)
+```
+
+Register it with `client.add_dynamic_items(CloseButton)` in `setup_hook()`. The [tickets example](https://github.com/veiled-official/veiled.py/blob/main/examples/tickets.py) is a complete bot with both.
+
+## Errors
+
+An error in a button goes to `on_error()` of the view. The default method writes it to the log.
+
+<Callout>
+  In a direct message, each `followup.send()` must be private. A public one raises `UnsupportedFeature`.
+</Callout>

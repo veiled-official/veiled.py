@@ -1,0 +1,56 @@
+---
+title: Arguments
+description: Read numbers, members and longer text from a message.
+---
+
+Each parameter of your function takes one word of the message. The type of the parameter converts it:
+
+```python
+@bot.command()
+async def add(ctx: commands.Context, a: int, b: int):
+    await ctx.send(a + b)
+```
+
+`!add 2 3` sends `5`. People can put several words between quotation marks to make one argument.
+
+## The rest of the message
+
+A parameter after `*` takes all the remaining text:
+
+```python
+@bot.command()
+async def say(ctx: commands.Context, *, text: str):
+    await ctx.send(text, allowed_mentions=veiled.AllowedMentions.none())
+```
+
+## Veiled objects
+
+Use a type of the library to find a member, a role or a lane. People can write a mention, an ID or a name:
+
+```python
+@bot.command()
+@commands.room_only()
+async def joined(ctx: commands.Context, member: veiled.Member):
+    if member.joined_at is not None:
+        await ctx.send(f"{member.display_name} joined on {member.joined_at:%d %B %Y}.")
+```
+
+## Optional and repeated values
+
+```python
+@bot.command()
+async def greet(ctx: commands.Context, member: veiled.Member | None = None):
+    person = member or ctx.author
+    await ctx.send(f"Hello {person.display_name}!")
+
+
+@bot.command()
+async def total(ctx: commands.Context, numbers: commands.Greedy[int]):
+    await ctx.send(sum(numbers))
+```
+
+`Greedy` reads arguments until one does not fit.
+
+## Wrong input
+
+If a value is missing or has the wrong form, the command does not run. [Checks and errors](/text-commands/checks) shows how to tell the person.

@@ -1,0 +1,60 @@
+---
+title: Views and rows
+description: Put buttons and select menus under a message.
+---
+
+Buttons and select menus live in a view. A view is a class: each button is a method that runs when somebody clicks.
+
+```python
+class JoinView(ui.View):
+    @ui.button(label="Yes", style=veiled.ButtonStyle.success)
+    async def yes(self, interaction: veiled.Interaction, button: ui.Button):
+        await interaction.response.send_message("Welcome!", ephemeral=True)
+
+    @ui.button(label="No", style=veiled.ButtonStyle.danger)
+    async def no(self, interaction: veiled.Interaction, button: ui.Button):
+        await interaction.response.send_message("Maybe next time.", ephemeral=True)
+
+
+await interaction.response.send_message("Do you want to join?", view=JoinView())
+```
+
+<Chat label="A message with one row of buttons">
+  <Message replyTo="Mara" replyText="used /join">
+    <p>Do you want to join?</p>
+    <Row>
+      <Button variant="success">Yes</Button>
+      <Button variant="danger">No</Button>
+    </Row>
+  </Message>
+</Chat>
+
+Import the classes with `from veiled import ui`.
+
+## Rows
+
+The library puts the items in rows. A row holds up to five buttons, or one select menu. To choose the row yourself, pass `row`, which starts at 0:
+
+```python
+view = ui.View()
+view.add_item(ui.Button(label="Rules", url="https://example.com/rules", row=0))
+view.add_item(ui.Button(label="Website", url="https://example.com", row=1))
+```
+
+## Sending a view without a command
+
+Every message can have a view, also when no command started it:
+
+```python
+await lane.send("Choose your team", view=view)
+```
+
+To remove the components, edit the message:
+
+```python
+await message.edit(content="The vote is closed", view=None)
+```
+
+## Next steps
+
+Continue with [Buttons](/interactive-components/buttons) and [Select menus](/interactive-components/select-menus). If you need more control over the layout, read [Display components](/popular-topics/display-components).

@@ -1,0 +1,53 @@
+---
+title: Gateway intents
+description: Choose which events Veiled sends to your bot.
+---
+
+An intent is a group of events. Veiled sends only the groups that you ask for.
+
+```python
+intents = veiled.Intents.default()
+intents.message_content = True
+client = veiled.Client(intents=intents)
+```
+
+`Intents.default()` turns on everything that needs no approval. To choose each group yourself, start with `none()`:
+
+```python
+intents = veiled.Intents.none()
+intents.rooms = True
+intents.interactions = True
+```
+
+The [gateway page](https://docs.veiled.lol/gateway) of the Veiled docs lists the events of each intent.
+
+## All intents
+
+| Intent | Events | Approval |
+| --- | --- | --- |
+| `rooms` | Rooms and lanes. Almost every bot needs it | |
+| `roles` | Roles | |
+| `interactions` | Commands, buttons, menus and forms | |
+| `messages` | Messages in rooms | |
+| `message_content` | No events. It adds the content to messages | Yes |
+| `reactions` | Reactions in rooms | |
+| `threads` | Threads and their members | |
+| `members` | Members who join, leave or change. It also fills `room.members` | Yes |
+| `moderation` | Bans | |
+| `invites` | Invites | |
+| `webhooks` | Webhooks | |
+| `scheduled_events` | Scheduled events | |
+| `dm_messages` | Direct messages | |
+| `dm_reactions` | Reactions in direct messages | |
+| `presences` | Status and activities of members | Yes |
+| `voice_states`, `polls`, `dm_polls`, `dm_typing` | Only through `on_socket_event` | |
+
+## Privileged intents
+
+`message_content`, `members` and `presences` need approval from the Veiled staff. Request it in the [developer portal](https://dev.veiled.lol/), on the **Bot** page of your application. Without approval, the bot stops with `PrivilegedIntentsRequired`.
+
+Without `message_content`, `content`, `embeds` and `attachments` are empty, also when a message mentions the bot. Slash commands work without it.
+
+<Callout>
+  Do not copy numbers from a Discord bot. The names are similar, but the bits are different.
+</Callout>

@@ -1,0 +1,53 @@
+---
+title: Waiting for events
+description: Wait for messages and reactions.
+---
+
+`wait_for()` waits for one event in the middle of your code. Use it for questions, quizzes and votes.
+
+## Waiting for a message
+
+```python
+await text_lane.send("What is the capital of Japan?")
+
+
+def is_right(message: veiled.Message) -> bool:
+    return message.lane == text_lane and message.content.lower() == "tokyo"
+
+
+try:
+    answer = await client.wait_for("message", check=is_right, timeout=30)
+except TimeoutError:
+    await text_lane.send("Nobody knew it.")
+else:
+    await text_lane.send(f"Correct, {answer.author.display_name}!")
+```
+
+<Chat label="A quiz in a lane">
+  <Message>What is the capital of Japan?</Message>
+  <Message author="Theo" time="14:33">tokyo</Message>
+  <Message time="14:33">Correct, Theo!</Message>
+</Chat>
+
+This needs the `message_content` intent.
+
+- The name of the event has no `on_`.
+- `check` receives the same values as the event handler. Without it, the first event counts.
+- Without `timeout`, your code can wait forever.
+
+## Waiting for a reaction
+
+```python
+def is_vote(reaction: veiled.Reaction, user: veiled.User) -> bool:
+    return reaction.message.id == message.id and str(reaction.emoji) == "👍" and user != client.user
+
+
+reaction, user = await client.wait_for("reaction_add", check=is_vote, timeout=60)
+await message.reply(f"{user.display_name} was the first.")
+```
+
+If an event has several values, `wait_for()` returns them together.
+
+## Buttons and forms
+
+You do not need `wait_for()` for a [view](/interactive-components/buttons) or a [modal](/other-interactions/modals). Use `await view.wait()`.

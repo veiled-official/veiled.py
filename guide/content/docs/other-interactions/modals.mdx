@@ -1,0 +1,59 @@
+---
+title: Modals
+description: Ask for longer answers with a form.
+---
+
+A modal is a form that opens over the chat. Use it when you need text that does not fit in a command option.
+
+<Chat label="A form in Veiled">
+  <Form title="Open a ticket" fields={[{ label: 'Subject', placeholder: 'A few words' }, { label: 'What is the problem?', hint: 'Tell us what you tried.', long: true }]} />
+</Chat>
+
+## Building a modal
+
+A modal is a class. Each field is an attribute, and `on_submit()` runs when the person sends the form:
+
+```python
+class TicketForm(ui.Modal, title="Open a ticket"):
+    subject = ui.TextInput(label="Subject", placeholder="A few words")
+    problem = ui.TextInput(label="What is the problem?", style=veiled.TextStyle.paragraph, max_length=1000)
+
+    async def on_submit(self, interaction: veiled.Interaction, /):
+        await interaction.response.send_message(f"We received your ticket: {self.subject.value}", ephemeral=True)
+```
+
+## Opening it
+
+Show the modal as the first answer to a command or a button:
+
+```python
+await interaction.response.send_modal(TicketForm())
+```
+
+You cannot call `defer()` before `send_modal()`.
+
+## Descriptions and menus
+
+`ui.Label` adds a description to a field. It can also hold a select menu:
+
+```python
+class ReportForm(ui.Modal, title="Report"):
+    reason = ui.Label(
+        text="Reason",
+        description="Choose the best match.",
+        component=ui.Select(options=[veiled.SelectOption(label="Spam"), veiled.SelectOption(label="Insult")]),
+    )
+
+    async def on_submit(self, interaction: veiled.Interaction, /):
+        menu = self.reason.component
+        assert isinstance(menu, ui.Select)
+        await interaction.response.send_message(f"Reported for {menu.values[0]}", ephemeral=True)
+```
+
+## When the person closes the form
+
+Veiled does not tell your bot that a person closed the form. If you wait for the answer with `await form.wait()`, set a `timeout` on the form.
+
+<Callout>
+  Forms work in rooms and in direct messages.
+</Callout>

@@ -1,0 +1,52 @@
+---
+title: Direct messages
+description: Talk to one person.
+---
+
+Direct messages need the `dm_messages` intent. `Intents.default()` contains it.
+
+## Sending
+
+```python
+await member.send("Hello")
+```
+
+A person can refuse messages from your bot, so handle the error:
+
+```python
+try:
+    await member.send("Hello")
+except veiled.HTTPException:
+    await interaction.followup.send("I cannot send you a message.", ephemeral=True)
+```
+
+## Asking a question
+
+Send a message and wait for the answer:
+
+```python
+dm = await member.create_dm()
+await dm.send("What is your name?")
+answer = await client.wait_for(
+    "message", check=lambda message: message.lane == dm and message.author == member, timeout=60
+)
+await dm.send(f"Nice to meet you, {answer.content}")
+```
+
+The answer has text only with the `message_content` intent.
+
+## Receiving
+
+In a direct message, `message.room` is `None` and `message.lane` is a `DMLane`:
+
+```python
+@client.event
+async def on_message(message: veiled.Message):
+    if message.room is not None or message.author.bot:
+        return
+    await message.reply("Use my commands in a room.")
+```
+
+<Callout>
+  Slash commands do not work in direct messages. Buttons, menus and forms do. Direct messages have no `allowed_mentions`.
+</Callout>

@@ -1,0 +1,48 @@
+---
+title: Permissions
+description: Work with roles, permissions and lane overwrites.
+---
+
+## Checking a member
+
+```python
+if member.room_permissions.manage_messages:
+    print("This member can delete messages")
+```
+
+`room_permissions` contains the permissions in the whole room. It does not include the overwrites of a lane. To limit a command, use a [check](/slash-commands/permissions#checks).
+
+## Roles
+
+```python
+helper = await room.create_role(name="Helper", permissions=veiled.Permissions(kick_members=True))
+await member.add_roles(helper)
+await member.remove_roles(helper)
+await helper.delete()
+```
+
+The bot can give only roles that are below its own highest role. A bot cannot change its own roles.
+
+## Overwrites
+
+An overwrite changes the permissions of one role or member in one lane:
+
+```python
+await text_lane.set_permissions(role, send_messages=False, view_lanes=True)
+```
+
+`True` allows, `False` denies, and `None` removes your change. To remove the whole overwrite, use `overwrite=None`.
+
+Read the overwrites with `await text_lane.fetch_overwrites()`. The bot needs the `manage_lanes` permission for that.
+
+## Names
+
+Most permissions have the same names as in discord.py. These are different:
+
+| Veiled | discord.py |
+| --- | --- |
+| `manage_room` | `manage_guild` |
+| `manage_lanes` | `manage_channels` |
+| `view_lanes` | `view_channel` |
+| `create_invite` | `create_instant_invite` |
+| `view_room_insights` | `view_guild_insights` |

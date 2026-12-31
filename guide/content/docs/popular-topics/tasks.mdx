@@ -1,0 +1,67 @@
+---
+title: Background tasks
+description: Run code every few minutes or at a fixed time.
+---
+
+`tasks.loop` runs a function again and again while the bot works.
+
+```python
+from veiled.ext import tasks
+
+
+@tasks.loop(minutes=10)
+async def remind():
+    lane = client.get_lane(lane_id)
+    if isinstance(lane, veiled.TextLane):
+        await lane.send("Drink some water.")
+
+
+@remind.before_loop
+async def before_remind():
+    await client.wait_until_ready()
+```
+
+Start the loop in `setup_hook()`:
+
+```python
+class MyClient(veiled.Client):
+    async def setup_hook(self):
+        remind.start()
+```
+
+`before_loop` waits until the cache is loaded. Without it, `client.get_lane()` returns `None` in the first round.
+
+## At a fixed time
+
+```python
+import datetime
+
+
+@tasks.loop(time=datetime.time(hour=8, tzinfo=datetime.UTC))
+async def good_morning():
+    print("Good morning")
+```
+
+Pass a list for several times on one day.
+
+## In a cog
+
+```python
+class Reminder(commands.Cog):
+    async def cog_load(self):
+        self.tick.start()
+
+    async def cog_unload(self):
+        self.tick.cancel()
+
+    @tasks.loop(hours=1)
+    async def tick(self):
+        print("One more hour")
+```
+
+## Stopping and errors
+
+- `stop()` ends the loop after the current round. `cancel()` ends it immediately.
+- `count=5` limits the number of rounds.
+- After a network error, the loop runs the round again. It can then send a message twice. `reconnect=False` prevents that.
+- Another error stops the loop. Handle it with `@remind.error`.

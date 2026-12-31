@@ -1,0 +1,48 @@
+---
+title: Files
+description: Send files and read the files that people send.
+---
+
+## Sending a file
+
+```python
+await text_lane.send("The report of today", file=veiled.File("report.pdf", description="Daily report"))
+```
+
+To send several files, pass `files=[first, second]`.
+
+A file can be a path, `bytes` or an open file. Give data without a file name a name:
+
+```python
+data = "name,score\nMara,12".encode()
+await text_lane.send(file=veiled.File(data, filename="scores.csv"))
+```
+
+Use a new `File` for each message.
+
+## When an upload fails
+
+Veiled can publish the message and refuse one of the files. `send()` then raises `IncompleteUpload`. The message exists already, so do not send it again:
+
+```python
+try:
+    await text_lane.send(files=[veiled.File("a.png"), veiled.File("b.png")])
+except veiled.IncompleteUpload as error:
+    print(error.message.id, error.failures)
+```
+
+## Reading files
+
+```python
+for attachment in message.attachments:
+    print(attachment.filename, attachment.url)
+    await attachment.save(f"downloads/{attachment.id}")
+```
+
+`read()` returns the data as `bytes`, and `to_file()` makes a `File` that you can send again.
+
+This needs the `message_content` intent. To get a file from a command, use an [attachment option](/slash-commands/options#files).
+
+<Callout type="warn">
+  `attachment.url` stops working after about an hour. Save the file, not the address..
+</Callout>

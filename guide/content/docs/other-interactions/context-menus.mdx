@@ -1,0 +1,27 @@
+---
+title: Context menus
+description: Add commands to the menu of a user or a message.
+---
+
+A context menu command appears in the menu of a user or a message. It has a name, but no description and no options.
+
+The type of the second parameter decides where the command appears:
+
+```python
+@tree.context_menu(name="Show profile")
+async def show_profile(interaction: veiled.Interaction, member: veiled.Member):
+    await interaction.response.send_message(f"This is {member.display_name}", ephemeral=True)
+
+
+@tree.context_menu(name="Report message")
+async def report(interaction: veiled.Interaction, message: veiled.Message):
+    await interaction.response.send_message(f"Reported a message of {message.author}", ephemeral=True)
+```
+
+`tree.sync()` registers them together with your slash commands.
+
+Use `veiled.User` for the parameter if the person can be outside the room.
+
+<Callout>
+  A cog cannot contain a context menu. Define it in the file of the extension and call `bot.tree.add_command()` in `setup()`.
+</Callout>

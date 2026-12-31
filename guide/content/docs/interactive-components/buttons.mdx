@@ -1,0 +1,105 @@
+---
+title: Buttons
+description: Add buttons in every style and answer the click.
+---
+
+Buttons let people answer without typing. Use them for confirmations, menus and panels.
+
+<Callout>
+  A button always sits in a [view](/interactive-components/action-rows). Read that page first.
+</Callout>
+
+## Asking for confirmation
+
+```python
+class Confirm(ui.View):
+    def __init__(self):
+        super().__init__(timeout=30)
+        self.confirmed = False
+
+    @ui.button(label="Confirm ban", style=veiled.ButtonStyle.danger)
+    async def confirm(self, interaction: veiled.Interaction, button: ui.Button):
+        self.confirmed = True
+        await interaction.response.edit_message(content="Confirmed.", view=None)
+        self.stop()
+
+    @ui.button(label="Cancel", style=veiled.ButtonStyle.secondary)
+    async def cancel(self, interaction: veiled.Interaction, button: ui.Button):
+        await interaction.response.edit_message(content="Cancelled.", view=None)
+        self.stop()
+
+
+view = Confirm()
+await interaction.response.send_message(f"Ban {member.display_name} for spam?", view=view, ephemeral=True)
+await view.wait()
+if view.confirmed:
+    await member.ban(reason="Spam")
+```
+
+<Chat label="A private message with two buttons">
+  <Message replyTo="Mara" replyText="used /ban" ephemeral>
+    <p>Ban Theo for spam?</p>
+    <Row>
+      <Button variant="danger">Confirm ban</Button>
+      <Button variant="secondary">Cancel</Button>
+    </Row>
+  </Message>
+</Chat>
+
+`view.wait()` continues after `self.stop()` or after the timeout.
+
+## Button styles
+
+| Style | Use it for |
+| --- | --- |
+| `primary` | The main action |
+| `secondary` | Other actions |
+| `success` | A positive action, such as accept or join |
+| `danger` | An action that you cannot undo |
+| `link` | A web page |
+
+<Chat label="The five button styles">
+  <Message>
+    <Row>
+      <Button>Primary</Button>
+      <Button variant="secondary">Secondary</Button>
+      <Button variant="success">Success</Button>
+      <Button variant="danger">Danger</Button>
+      <Button variant="link">Link</Button>
+    </Row>
+  </Message>
+</Chat>
+
+## Link buttons
+
+A link button opens a page. Your bot does not receive the click, so it has no method:
+
+```python
+view = ui.View()
+view.add_item(ui.Button(label="Read the rules", url="https://example.com/rules"))
+```
+
+## Disabled buttons
+
+Set `disabled=True` to show a button that nobody can click:
+
+```python
+view = ui.View()
+view.add_item(ui.Button(label="Vote closed", disabled=True))
+```
+
+<Chat label="A disabled button">
+  <Message>
+    <Row>
+      <Button variant="secondary" disabled>Vote closed</Button>
+    </Row>
+  </Message>
+</Chat>
+
+## Emoji in buttons
+
+`emoji` accepts a Unicode emoji. Veiled refuses its own custom emoji in buttons and select menus.
+
+## Next steps
+
+[Component interactions](/interactive-components/interactions) shows who can click, what happens after a timeout, and how to make buttons that work after a restart.

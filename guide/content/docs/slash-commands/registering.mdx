@@ -1,0 +1,75 @@
+---
+title: Registering commands
+description: Tell Veiled which slash commands your bot has.
+---
+
+A slash command appears in Veiled only after your bot registers it. People then see it when they type `/`.
+
+<Chat label="The command list in Veiled">
+  <CommandList typed="/" commands={[{ name: '/ping', description: 'Replies with Pong' }, { name: '/room', description: 'Shows facts about this room' }]} />
+</Chat>
+
+The samples use `tree`. That is `client.tree` from [Command handling](/your-app/commands), or `bot.tree`.
+
+## Writing a command
+
+```python
+@tree.command(description="Replies with Pong")
+async def ping(interaction: veiled.Interaction):
+    await interaction.response.send_message("Pong!")
+```
+
+Without `description`, the first paragraph of the docstring is the description:
+
+```python
+@tree.command()
+async def pong(interaction: veiled.Interaction):
+    """Replies with Ping"""
+    await interaction.response.send_message("Ping!")
+```
+
+## Sending the commands to Veiled
+
+Call `tree.sync()` in `setup_hook()`:
+
+```python
+class MyClient(veiled.Client):
+    def __init__(self):
+        super().__init__(intents=veiled.Intents.default())
+        self.tree = app_commands.CommandTree(self)
+
+    async def setup_hook(self):
+        await self.tree.sync()
+```
+
+This registers the commands for every room of the bot.
+
+## Commands in one room
+
+To test in one room, copy the global commands to it and sync that room:
+
+```python
+test_room = veiled.Object(id=room_id)
+tree.copy_global_to(room=test_room)
+await tree.sync(room=test_room)
+```
+
+To register one command in one room only, use `@app_commands.rooms(room_id)` or `@tree.command(room=test_room)`.
+
+<Callout type="warn" title="sync() replaces everything">
+  `sync()` replaces all commands of that scope with the commands in your tree. Add every command to the tree before you call it.
+</Callout>
+
+## Listing and deleting commands
+
+```python
+for command in await tree.fetch_commands():
+    print(command.id, command.name)
+```
+
+To delete all commands of a room, clear the tree and sync it:
+
+```python
+tree.clear_commands(room=test_room)
+await tree.sync(room=test_room)
+```

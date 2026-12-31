@@ -1,0 +1,108 @@
+---
+title: Command options
+description: Ask for text, numbers, users, lanes and more.
+---
+
+Options are the values that a person gives to a command. Each parameter of your function is an option, and its type tells Veiled what to ask for.
+
+```python
+@tree.command(description="Warn a member")
+@app_commands.describe(who="The member", why="The reason")
+async def warn(interaction: veiled.Interaction, who: veiled.Member, why: str = "No reason"):
+    await interaction.response.send_message(f"Warned {who.display_name}: {why}")
+```
+
+A parameter with a default value is optional. `@app_commands.describe()` sets the descriptions of the options.
+
+## Option types
+
+| Type | People enter |
+| --- | --- |
+| `str` | Text |
+| `int` | A whole number |
+| `float` | A number |
+| `bool` | True or false |
+| `veiled.Member`, `veiled.User` | A user |
+| `veiled.TextLane` and the other lane types | A lane of that type |
+| `veiled.Role` | A role |
+| `veiled.Member \| veiled.Role` | A user or a role |
+| `veiled.Attachment` | A file |
+
+With `veiled.Member`, the command fails when the user is not in the room. Use `veiled.User` to accept both.
+
+## Choices
+
+Offer a fixed list with `Literal`:
+
+```python
+from typing import Literal
+
+
+@tree.command(description="Sets a reminder")
+async def remind(
+    interaction: veiled.Interaction,
+    amount: app_commands.Range[int, 1, 60],
+    unit: Literal["minutes", "hours"],
+):
+    await interaction.response.send_message(f"I will remind you in {amount} {unit}.")
+```
+
+If the name and the value are different, use `@app_commands.choices()`:
+
+```python
+@tree.command(description="Chooses a color")
+@app_commands.choices(
+    color=[
+        app_commands.Choice(name="Red", value="#dc2626"),
+        app_commands.Choice(name="Blue", value="#2563eb"),
+    ]
+)
+async def color(interaction: veiled.Interaction, color: str):
+    await interaction.response.send_message(f"You chose {color}.")
+```
+
+## Limits
+
+`app_commands.Range` sets a minimum and a maximum. For text, it limits the length:
+
+```python
+@tree.command(description="Saves a note")
+async def note(interaction: veiled.Interaction, text: app_commands.Range[str, 1, 200]):
+    await interaction.response.send_message(f"Saved {len(text)} characters.", ephemeral=True)
+```
+
+## Subcommands
+
+Use a group for commands that belong together:
+
+```python
+tag = app_commands.Group(name="tag", description="Saved answers")
+
+
+@tag.command(name="list", description="Lists all tags")
+async def list_tags(interaction: veiled.Interaction):
+    await interaction.response.send_message("rules, faq")
+
+
+@tag.command(name="show", description="Shows one tag")
+async def show_tag(interaction: veiled.Interaction, name: str):
+    await interaction.response.send_message(f"You asked for {name}")
+
+
+tree.add_command(tag)
+```
+
+People then use `/tag list` and `/tag show`.
+
+## Files
+
+```python
+@tree.command(description="Counts the bytes of a file")
+async def size(interaction: veiled.Interaction, file: veiled.Attachment):
+    data = await file.read()
+    await interaction.response.send_message(f"{file.filename} has {len(data)} bytes.")
+```
+
+<Callout type="warn">
+  Call `read()` before `defer()`. Veiled refuses the download after it.
+</Callout>

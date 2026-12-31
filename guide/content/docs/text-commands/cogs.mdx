@@ -1,0 +1,68 @@
+---
+title: Cogs and extensions
+description: Group commands and listeners, and reload them while the bot runs.
+---
+
+A cog is a class that groups commands, listeners and data. An extension is a file with a `setup()` function that adds the cog to the bot.
+
+```python title="cogs/counter.py"
+import veiled
+from veiled.ext import commands
+
+
+class Counter(commands.Cog):
+    """Counts messages"""
+
+    def __init__(self):
+        self.count = 0
+
+    @commands.Cog.listener()
+    async def on_message(self, message: veiled.Message):
+        self.count += 1
+
+    @commands.command()
+    async def seen(self, ctx: commands.Context):
+        """Shows how many messages the bot saw"""
+        await ctx.send(f"I saw {self.count} messages.")
+
+
+async def setup(bot: commands.Bot):
+    await bot.add_cog(Counter())
+```
+
+Load it in `setup_hook()`:
+
+```python
+class MyBot(commands.Bot):
+    async def setup_hook(self):
+        await self.load_extension("cogs.counter")
+```
+
+## Slash commands in a cog
+
+Use `@app_commands.command()` in the class, as [Command handling](/your-app/commands) shows. For a group such as `/tag list`, extend `commands.GroupCog`:
+
+```python
+class Tags(commands.GroupCog, name="tag"):
+    @app_commands.command(name="list", description="Lists all tags")
+    async def list_tags(self, interaction: veiled.Interaction):
+        await interaction.response.send_message("rules, faq")
+```
+
+## Start and stop
+
+`cog_load()` runs when the bot adds the cog, and `cog_unload()` when it removes the cog. Use them to open and close a database, or to start [background tasks](/popular-topics/tasks).
+
+## Reloading
+
+You can load new code without a restart:
+
+```python
+@bot.command()
+@commands.is_owner()
+async def reload(ctx: commands.Context, name: str):
+    await ctx.bot.reload_extension(name)
+    await ctx.send(f"Loaded {name} again.")
+```
+
+If the new code has an error, the bot keeps the old version.

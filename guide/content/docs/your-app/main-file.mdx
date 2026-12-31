@@ -1,0 +1,61 @@
+---
+title: The main file
+description: Connect your bot to Veiled.
+---
+
+Create `main.py` with this code:
+
+```python title="main.py"
+import os
+
+import veiled
+
+
+class MyClient(veiled.Client):
+    async def on_ready(self):
+        print(f"Logged in as {self.user} in {len(self.rooms)} rooms")
+
+
+client = MyClient(intents=veiled.Intents.default())
+client.run(os.environ["VEILED_BOT_TOKEN"])
+```
+
+Start it:
+
+```sh
+python main.py
+```
+
+After a moment, the terminal shows the name of your bot and the bot is online. Press Ctrl+C to stop it.
+
+## What the code does
+
+- `intents` tells Veiled which events the bot wants. `Intents.default()` contains everything that needs no approval.
+- `on_ready` runs when the bot is connected and its cache is loaded.
+- `client.run()` logs in, keeps the connection open and writes logs to the terminal. The client connects again by itself.
+
+<Callout type="warn" title="One process for each bot">
+  Veiled allows one connection for each bot. A second process with the same token waits until the first one stops.
+</Callout>
+
+## Client or Bot
+
+The library has two classes that you can start with:
+
+| Class | Use it for |
+| --- | --- |
+| `veiled.Client` | Slash commands, buttons and events |
+| `commands.Bot` | The same, and also [text commands](/text-commands/first-command) such as `!ping` |
+
+`Bot` is a `Client` with more features, so everything in this guide works with both.
+
+## Rooms, lanes and members
+
+After login, you find the rooms in `client.rooms` and the lanes in `room.lanes`:
+
+```python
+for room in client.rooms:
+    print(room.name, len(room.lanes))
+```
+
+Members are not in memory by default. [Cache and fetching](/popular-topics/cache) explains how to get them.

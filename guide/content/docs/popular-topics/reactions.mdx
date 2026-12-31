@@ -1,0 +1,49 @@
+---
+title: Reactions
+description: Add reactions and listen for them.
+---
+
+## Adding a reaction
+
+```python
+await message.add_reaction("👍")
+```
+
+<Chat label="A message with a reaction">
+  <Message author="Mara">
+    <p>Who joins on Friday?</p>
+    <Row><Reaction emoji="👍" /></Row>
+  </Message>
+</Chat>
+
+For an emoji of the room, use its name and ID:
+
+```python
+wave = veiled.PartialEmoji(name="wave", id=emoji_id)
+await message.add_reaction(wave)
+```
+
+Remove reactions with `remove_reaction()`, `clear_reaction()` and `clear_reactions()`.
+
+## Listening for reactions
+
+```python
+@client.event
+async def on_reaction_add(reaction: veiled.Reaction, user: veiled.User):
+    print(f"{user} reacted with {reaction.emoji}")
+```
+
+This event fires only for messages in the cache. For old messages, use [`on_raw_reaction_add`](/popular-topics/cache#raw-events).
+
+## Counting reactions
+
+```python
+fresh = await message.fetch()
+for reaction in fresh.reactions:
+    print(reaction.emoji, reaction.count)
+    print([user.display_name async for user in reaction.users()])
+```
+
+<Callout>
+  For a choice with a clear result, [buttons](/interactive-components/buttons) are easier than reactions. They give you the user directly.
+</Callout>

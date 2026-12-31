@@ -1,0 +1,64 @@
+---
+title: Command permissions
+description: Limit who can use a command and handle the error.
+---
+
+## Default permissions
+
+Hide a command from members who do not have a permission:
+
+```python
+@tree.command(description="Bans a member")
+@app_commands.room_only()
+@app_commands.default_permissions(ban_members=True)
+async def ban(interaction: veiled.Interaction, who: veiled.Member):
+    await who.ban()
+    await interaction.response.send_message(f"{who} is banned.", ephemeral=True)
+```
+
+Combine several permissions as more arguments: `ban_members=True, kick_members=True`.
+
+## Checks
+
+A check runs before your command. If it fails, the command does not run.
+
+| Check | Who can use the command |
+| --- | --- |
+| `app_commands.checks.has_permissions(manage_room=True)` | Members with these permissions in the lane |
+| `app_commands.checks.has_role(role_id)` | Members with this role |
+| `app_commands.checks.has_any_role(role_id, "Helper")` | Members with one of these roles |
+| `app_commands.checks.cooldown(1, 30)` | Everybody, once in 30 seconds |
+| `app_commands.check(function)` | Your own rule |
+
+```python
+def is_owner(interaction: veiled.Interaction) -> bool:
+    return interaction.room is not None and interaction.user.id == interaction.room.owner_id
+
+
+@tree.command(description="Closes the room for new members")
+@app_commands.check(is_owner)
+async def lockdown(interaction: veiled.Interaction):
+    await interaction.response.send_message("Closed.")
+```
+
+`checks.has_permissions` reads the overwrites of the lane. Veiled shows them only to a bot with the `manage_lanes` permission.
+
+## Telling the person
+
+A failed check raises an error. Handle it in one place for all commands:
+
+```python
+@tree.error
+async def on_app_command_error(interaction: veiled.Interaction, error: app_commands.AppCommandError):
+    if isinstance(error, app_commands.CommandOnCooldown):
+        text = f"Wait {error.retry_after:.0f} seconds."
+    elif isinstance(error, app_commands.CheckFailure):
+        text = "You cannot use this command."
+    else:
+        raise error
+    await interaction.response.send_message(text, ephemeral=True)
+```
+
+<Callout>
+  A permission does not say anything about rank. Before you moderate a member, also compare the roles. [Moderation](/popular-topics/moderation) shows how.
+</Callout>

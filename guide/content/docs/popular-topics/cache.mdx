@@ -1,0 +1,52 @@
+---
+title: Cache and fetching
+description: Know what the client remembers and when to fetch.
+---
+
+The client keeps rooms, lanes, roles and recent messages in memory. You read them without a request to Veiled.
+
+## Get or fetch
+
+Methods that start with `get_` read the cache and can return `None`. Methods that start with `fetch_` ask Veiled:
+
+```python
+lane = room.get_lane(lane_id)
+member = await room.fetch_member(user_id)
+recent = [message async for message in text_lane.history(limit=50)]
+```
+
+- **Rooms, lanes and roles** are loaded at login and after each reconnect. Events keep them current.
+- **Members** are in the cache only with the `members` intent. Without it, `room.members` is empty, but `room.fetch_member()` works.
+- **Messages:** the client keeps the last 1000. Change this with `max_messages`.
+
+## Updated copies
+
+`edit()` returns the new version of a lane, a role, a thread or a member. The old object changes only when the event arrives:
+
+```python
+renamed = await text_lane.edit(name="news")
+print(renamed.name)
+```
+
+## Raw events
+
+Veiled does not send the full object when a message is changed or deleted. If the client does not know the message, `on_message_edit`, `on_message_delete` and `on_reaction_add` do not fire. The raw events always fire. They have IDs instead of objects:
+
+```python
+@client.event
+async def on_raw_reaction_add(event: veiled.RawReactionActionEvent):
+    print(event.message_id, event.user_id, event.emoji.name)
+```
+
+## Working without the cache
+
+If you have an ID, you can act on a message without loading it:
+
+```python
+message = text_lane.get_partial_message(message_id)
+await message.add_reaction("👍")
+```
+
+## IDs
+
+Veiled IDs are `int` values, as in discord.py. They contain the time of creation, and `created_at` reads it.

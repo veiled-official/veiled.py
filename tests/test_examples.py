@@ -39,8 +39,8 @@ def test_the_samples_of_the_readme_run(source: str, runs: list[str]) -> None:
 
 
 def test_the_migration_guide_runs() -> None:
-    guide = (ROOT / "docs" / "migration.md").read_text(encoding="utf-8")
-    after = re.findall(r"```python\n(.*?)```", guide, re.DOTALL)[1]
+    guide = (ROOT / "guide/content/docs/migrating-from-discord-py.mdx").read_text(encoding="utf-8")
+    after = re.findall(r'```python title="bot.py"\n(.*?)```', guide, re.DOTALL)[0]
     names: dict[str, Any] = {}
-    exec(compile(after, "migration.md", "exec"), names)
+    exec(compile(after, "migrating-from-discord-py.mdx", "exec"), names)
     assert names["bot"].get_command("where") is not None

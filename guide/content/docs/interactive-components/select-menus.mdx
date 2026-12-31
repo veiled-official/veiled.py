@@ -1,0 +1,68 @@
+---
+title: Select menus
+description: Let people choose from a list.
+---
+
+Use a select menu when there are too many choices for buttons.
+
+## String select menus
+
+You write the options yourself:
+
+```python
+class TeamView(ui.View):
+    @ui.select(
+        placeholder="Choose a team",
+        options=[
+            veiled.SelectOption(label="Design", description="Screens and icons"),
+            veiled.SelectOption(label="Code", description="Bots and tools"),
+            veiled.SelectOption(label="Writing", description="Guides and news"),
+        ],
+    )
+    async def choose(self, interaction: veiled.Interaction, select: ui.Select):
+        await interaction.response.send_message(f"You joined {select.values[0]}.", ephemeral=True)
+
+
+await interaction.response.send_message("Which team do you want to join?", view=TeamView())
+```
+
+<Chat label="A message with a select menu">
+  <Message replyTo="Mara" replyText="used /team">
+    <p>Which team do you want to join?</p>
+    <SelectMenu placeholder="Choose a team" choices={[{ label: 'Design', description: 'Screens and icons' }, { label: 'Code', description: 'Bots and tools' }, { label: 'Writing', description: 'Guides and news' }]} />
+  </Message>
+</Chat>
+
+Each option can have a `value` that differs from its label. `select.values` contains the values.
+
+## Menus that fill themselves
+
+Veiled fills these menus with the users, roles or lanes of the room:
+
+| Class | People choose |
+| --- | --- |
+| `ui.UserSelect` | Users |
+| `ui.RoleSelect` | Roles |
+| `ui.MentionableSelect` | Users and roles |
+| `ui.LaneSelect` | Lanes. Limit the type with `lane_types` |
+
+Pass the class as `cls`:
+
+```python
+class LogView(ui.View):
+    @ui.select(cls=ui.LaneSelect, placeholder="Choose a lane", lane_types=[veiled.LaneType.text])
+    async def choose(self, interaction: veiled.Interaction, select: ui.LaneSelect):
+        await interaction.response.send_message(f"I will write in {select.values[0].mention}.")
+```
+
+Here, `select.values` contains objects such as `TextLane` and `Role`.
+
+## More than one choice
+
+```python
+class TopicView(ui.View):
+    @ui.select(cls=ui.RoleSelect, min_values=1, max_values=3)
+    async def choose(self, interaction: veiled.Interaction, select: ui.RoleSelect):
+        names = ", ".join(role.name for role in select.values)
+        await interaction.response.send_message(f"You chose {names}.", ephemeral=True)
+```

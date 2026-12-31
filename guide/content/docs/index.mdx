@@ -1,0 +1,50 @@
+---
+title: Introduction
+description: What you can build with veiled.py, and what you need to know first.
+---
+
+<RepositoryCard />
+
+This guide shows you how to make a bot for Veiled with veiled.py. If you know discord.py, most of the code will look familiar.
+
+You will learn how to:
+
+- Get a bot [up and running](/setup/creating-a-bot) from an empty folder
+- Write [slash commands](/slash-commands/registering) and [text commands](/text-commands/first-command)
+- Answer people with [buttons](/interactive-components/buttons), [select menus](/interactive-components/select-menus) and [forms](/other-interactions/modals)
+- Use [embeds](/popular-topics/embeds), [reactions](/popular-topics/reactions), [threads](/popular-topics/threads) and [webhooks](/popular-topics/webhooks)
+- [Moderate a room](/popular-topics/moderation) safely
+
+You manage your bots in the [developer portal](https://dev.veiled.lol/). The [Veiled docs](https://docs.veiled.lol/) describe the API behind this library.
+
+Here is what the bot from the first chapters does:
+
+<Chat label="The bot answers the ping command">
+  <Message replyTo="Mara" replyText="used /ping">Pong!</Message>
+</Chat>
+
+<Callout type="warn" title="This is an alpha">
+  The library is new. Names can still change before version 1.0.
+</Callout>
+
+## Before you begin
+
+You need a basic knowledge of Python, and of `async` and `await`. You can make a small bot without it, but you will get stuck on problems that have nothing to do with bots.
+
+These free resources help you start:
+
+- [The official Python tutorial](https://docs.python.org/3/tutorial/)
+- [Automate the Boring Stuff with Python, a free online book](https://automatetheboringstuff.com/)
+- [Coroutines and tasks in the Python docs](https://docs.python.org/3/library/asyncio-task.html)
+
+## Words that Veiled uses
+
+| Word | Meaning | Name in discord.py |
+| --- | --- | --- |
+| Room | A community with its own members, roles and lanes | Guild |
+| Lane | One place to talk inside a room | Channel |
+| Member | A user inside one room | Member |
+
+<Callout>
+  Do you already have a discord.py bot? Go to [Coming from discord.py](/migrating-from-discord-py) for the full list of changed names.
+</Callout>

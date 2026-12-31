@@ -1,0 +1,46 @@
+---
+title: Lanes and invites
+description: Create, change and order lanes, and make invites.
+---
+
+## Creating a lane
+
+```python
+news = await room.create_text_lane("news", topic="Updates")
+```
+
+There is a method for each type, such as `create_voice_lane()`, `create_forum()` and `create_category()`. To put the lane in a category, pass `category=category`.
+
+## Changing a lane
+
+```python
+await text_lane.edit(name="announcements", topic="News about the club", slowmode_delay=10)
+await text_lane.edit(position=0)
+```
+
+An option that this type of lane does not have raises `TypeError`.
+
+## Finding a lane
+
+```python
+rules = next((lane for lane in room.text_lanes if lane.name == "rules"), None)
+if rules is not None:
+    await rules.send("Please read this first.")
+```
+
+If you know the ID, use `room.get_lane(lane_id)`.
+
+## Deleting a lane
+
+```python
+await text_lane.delete()
+```
+
+## Invites
+
+```python
+invite = await text_lane.create_invite(max_age=3600, max_uses=5)
+print(invite.url)
+```
+
+`max_age` is in seconds. This invite stops after one hour or five uses. `await room.invites()` lists the invites of a room, and `await invite.delete()` ends one.

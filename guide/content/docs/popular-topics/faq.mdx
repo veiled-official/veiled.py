@@ -1,0 +1,75 @@
+---
+title: FAQ
+description: Short answers to common questions.
+---
+
+## Why is message.content empty?
+
+Your bot does not have the `message_content` intent. Turn it on in your code and request approval in the [developer portal](https://dev.veiled.lol/), on the **Bot** page of your application. See [Gateway intents](/popular-topics/intents).
+
+## Why does my command not appear?
+
+Check these points in this order:
+
+1. Your code calls `tree.sync()`, and every command is in the tree before that.
+2. The call does not fail. Look at the terminal.
+3. The person has the permission from `@app_commands.default_permissions()`.
+4. The person is in a room. Slash commands do not work in direct messages.
+
+## Why does my text command not answer?
+
+1. The bot has the `message_content` intent.
+2. Your own `on_message` calls `await bot.process_commands(message)`.
+3. The message does not come from a bot or a webhook.
+
+## Why does my button say that it failed?
+
+The view stopped, because of its timeout or because the bot restarted. Make a [persistent view](/interactive-components/interactions#buttons-that-always-work).
+
+## Can my bot play audio?
+
+The library does not support voice.
+
+## Can I run two copies of my bot?
+
+No. Veiled allows one connection for each bot and shard. The second copy waits until the first one stops.
+
+## Can I use type checkers?
+
+Yes. The package contains its own types and works with mypy in strict mode.
+
+## How do I change the status of my bot?
+
+```python
+await client.change_presence(status=veiled.Status.idle, activity=veiled.Game("chess"))
+```
+
+Call it after the bot is ready.
+
+## How do I mention somebody?
+
+Use `mention`:
+
+```python
+await text_lane.send(f"Welcome {member.mention}, look at {text_lane.mention}")
+```
+
+## How do I prevent pings?
+
+Set `allowed_mentions`:
+
+```python
+await text_lane.send(text, allowed_mentions=veiled.AllowedMentions.none())
+```
+
+A reply mentions the author of the message. To prevent only that, use `message.reply(text, mention_author=False)`.
+
+Answers to interactions, edits, webhooks and direct messages do not have this option.
+
+## Where can I report a problem?
+
+Open an issue on [GitHub](https://github.com/veiled-official/veiled.py/issues). Include the version of the package, the code and the error. Remove your token first.
+
+## Where are the docs of the Veiled API?
+
+The [Veiled docs](https://docs.veiled.lol/) describe the HTTP endpoints and the gateway that this library uses.

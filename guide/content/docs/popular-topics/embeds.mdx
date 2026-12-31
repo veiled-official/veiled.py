@@ -1,0 +1,62 @@
+---
+title: Message embeds
+description: Show structured information in a box.
+---
+
+An embed is a box with a colored edge. It can have a title, text, fields and images. The Veiled docs list every field in [Rich embeds](https://docs.veiled.lol/embeds).
+
+<Chat label="A message with an embed">
+  <Message>
+    <Embed color="#0d9488" title="Weekly report" footer="Updated every Monday" fields={[{ name: 'New members', value: '14' }, { name: 'Messages', value: '1,208' }, { name: 'Open tickets', value: '3' }]}>
+      A short look at the last seven days.
+    </Embed>
+  </Message>
+</Chat>
+
+## Building an embed
+
+```python
+embed = veiled.Embed(title="Weekly report", description="A short look at the last seven days.", color=0x0D9488)
+embed.add_field(name="New members", value=14)
+embed.add_field(name="Messages", value="1,208")
+embed.add_field(name="Open tickets", value=3)
+embed.set_footer(text="Updated every Monday")
+
+await text_lane.send(embed=embed)
+```
+
+Fields stand next to each other. Use `inline=False` to give a field its own line.
+
+Other methods are `set_author()`, `set_thumbnail()` and `set_image()`. `url` and `timestamp` are options of `Embed()`. To send several embeds, pass `embeds=[first, second]`.
+
+## Colors
+
+Use a number or a `Color`:
+
+```python
+embed.color = 0x0D9488
+embed.color = veiled.Color.from_str("#0d9488")
+embed.color = veiled.Color.from_rgb(13, 148, 136)
+embed.color = veiled.Color.teal()
+```
+
+## Images from your computer
+
+Attach the file and use `attachment://` with its name:
+
+```python
+embed.set_image(url="attachment://chart.png")
+await text_lane.send(embed=embed, file=veiled.File("chart.png"))
+```
+
+## Changing an embed
+
+Copy the embed, change it and edit the message:
+
+```python
+embed = message.embeds[0].copy()
+embed.title = "Final report"
+await message.edit(embed=embed)
+```
+
+`message.embeds` is empty without the `message_content` intent.

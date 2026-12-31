@@ -1,0 +1,9 @@
+{
+  "title": "Getting Started",
+  "defaultOpen": true,
+  "pages": [
+    "installing-python",
+    "creating-a-bot",
+    "adding-to-a-room"
+  ]
+}

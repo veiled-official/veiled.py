@@ -1,0 +1,60 @@
+---
+title: Project setup
+description: Create the folder, install veiled.py and store the token.
+---
+
+## Creating the project
+
+Make a new folder and open a terminal in it. Then create a virtual environment, which keeps the packages of this project apart:
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+On Windows, use these commands:
+
+```sh
+py -m venv .venv
+.venv\Scripts\activate
+```
+
+Activate the environment again in each new terminal.
+
+## Installing veiled.py
+
+```sh
+python -m pip install --pre veiled.py
+```
+
+`--pre` is necessary because the library is an alpha.
+
+<Callout type="warn">
+  Do not install the package `veiled`. It is an unrelated project that uses the same import name.
+</Callout>
+
+## Storing the token
+
+Your code reads the token from the environment variable `VEILED_BOT_TOKEN`. Set it in the terminal that starts the bot:
+
+```sh
+export VEILED_BOT_TOKEN=<YOUR_BOT_TOKEN>
+```
+
+In PowerShell, the command is `$env:VEILED_BOT_TOKEN = "<YOUR_BOT_TOKEN>"`.
+
+If you prefer a `.env` file, load it with a package such as [python-dotenv](https://pypi.org/project/python-dotenv/).
+
+## Ignoring files in Git
+
+If you use Git, create a `.gitignore` file before your first commit:
+
+```sh title=".gitignore"
+.venv/
+__pycache__/
+.env
+```
+
+<Callout type="warn">
+  Git keeps old versions of a file. If you committed your token once, reset it. Removing the file is not sufficient.
+</Callout>

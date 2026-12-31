@@ -1,0 +1,72 @@
+---
+title: Your first text command
+description: Answer messages that start with a prefix.
+---
+
+A text command is a normal message that starts with a prefix, such as `!ping`. Slash commands are easier for people, because Veiled shows them in a list. Use text commands if your community already knows them.
+
+<Callout type="warn">
+  Text commands need the `message_content` intent, and Veiled must approve it for your bot. See [Gateway intents](/popular-topics/intents).
+</Callout>
+
+```python title="bot.py"
+import os
+
+import veiled
+from veiled.ext import commands
+
+intents = veiled.Intents.default()
+intents.message_content = True
+bot = commands.Bot("!", intents=intents)
+
+
+@bot.command()
+async def ping(ctx: commands.Context):
+    """Replies with Pong"""
+    await ctx.send("Pong!")
+
+
+bot.run(os.environ["VEILED_BOT_TOKEN"])
+```
+
+<Chat label="A text command">
+  <Message author="Mara">!ping</Message>
+  <Message>Pong!</Message>
+</Chat>
+
+## The context
+
+`ctx` contains everything about the command:
+
+| Attribute | What it is |
+| --- | --- |
+| `ctx.author` | The person who used the command |
+| `ctx.message` | The message |
+| `ctx.lane`, `ctx.room` | Where the command was used |
+| `ctx.bot` | Your bot |
+
+`ctx.send()` writes in the lane, and `ctx.reply()` answers the message.
+
+## Prefixes
+
+The prefix can be a text, a list or a function. To accept a mention of the bot too, use `when_mentioned_or()`:
+
+```python
+bot = commands.Bot(commands.when_mentioned_or("!", "?"), intents=intents)
+```
+
+## The help command
+
+`!help` exists already. It lists your commands and shows the docstring of each one. To remove it, pass `help_command=None` to `Bot`.
+
+## One command for both
+
+A hybrid command works as `!ping` and as `/ping`:
+
+```python
+@bot.hybrid_command(description="Shows who you are")
+async def whoami(ctx: commands.Context):
+    await ctx.send(f"You are {ctx.author.display_name}.", ephemeral=True)
+```
+
+`ephemeral` has an effect only for the slash command. Call `bot.tree.sync()` to register it, as [Registering commands](/slash-commands/registering) shows.

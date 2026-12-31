@@ -1,0 +1,23 @@
+{
+  "title": "veiled.py",
+  "pages": [
+    "[MessageCircleQuestionMark][FAQ](/popular-topics/faq)",
+    "[ArrowDownToLine][Coming from discord.py](/migrating-from-discord-py)",
+    "external:[LibraryBig][API reference](https://veiled-official.github.io/veiled.py/api-reference/index.html)",
+    "external:[Wrench][Developer portal](https://dev.veiled.lol/)",
+    "external:[BookOpen][Veiled docs](https://docs.veiled.lol/)",
+    "[Info][Introduction](/)",
+    "---Setup---",
+    "setup",
+    "---Your App---",
+    "your-app",
+    "slash-commands",
+    "text-commands",
+    "other-interactions",
+    "interactive-components",
+    "popular-topics/display-components",
+    "---More To Know---",
+    "popular-topics",
+    "examples"
+  ]
+}

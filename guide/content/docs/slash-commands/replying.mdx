@@ -1,0 +1,61 @@
+---
+title: Replying to commands
+description: Send, delay, edit and hide the answer to a command.
+---
+
+## Replying
+
+```python
+await interaction.response.send_message("Pong!")
+```
+
+`send_message()` takes text, and also `embed`, `file`, `view` and `delete_after`.
+
+<Callout type="warn">
+  An answer to an interaction has no `allowed_mentions`. Do not repeat the text of a user there without a check.
+</Callout>
+
+## Private replies
+
+Set `ephemeral=True` to show the reply only to the person who used the command:
+
+```python
+await interaction.response.send_message("Your settings are saved.", ephemeral=True)
+```
+
+<Chat label="A private reply">
+  <Message replyTo="Mara" replyText="used /settings" ephemeral>Your settings are saved.</Message>
+</Chat>
+
+## Taking more time
+
+You have 3 seconds for the first answer. If your work can take longer, call `defer()` first. You can then answer for 15 minutes:
+
+```python
+await interaction.response.defer()
+report = await build_report()
+await interaction.followup.send(report)
+```
+
+For a private answer, use `defer(ephemeral=True)`. You cannot change it later. `followup.send(ephemeral=True)` after a public `defer()` raises `ClientException`.
+
+## Editing, deleting and following up
+
+```python
+await interaction.response.send_message("Working on it")
+await interaction.edit_original_response(content="Almost done")
+await interaction.followup.send("This is a second message", ephemeral=True)
+await interaction.delete_original_response()
+```
+
+`interaction.response` works once. A second answer raises `InteractionResponded`, so use `interaction.followup` for the next messages. `interaction.response.is_done()` tells you whether you answered.
+
+## Reading your own reply
+
+```python
+await interaction.response.send_message("Pong!")
+message = await interaction.original_response()
+print(message.id)
+```
+
+A private reply is an `EphemeralMessage`. You can edit and delete it, but you cannot pin it or react to it.

@@ -1,0 +1,61 @@
+---
+title: Checks and errors
+description: Limit a text command and explain what went wrong.
+---
+
+## Checks
+
+A check runs before the command:
+
+```python
+@bot.command()
+@commands.has_room_permissions(manage_messages=True)
+@commands.cooldown(1, 10, commands.BucketType.user)
+async def clean(ctx: commands.Context, amount: commands.Range[int, 1, 100]):
+    deleted = await ctx.purge(limit=amount)
+    await ctx.send(f"Deleted {len(deleted)} messages.", delete_after=5)
+```
+
+| Check | Who can use the command |
+| --- | --- |
+| `room_only()`, `dm_only()` | People in a room, or in a direct message |
+| `has_room_permissions(...)` | Members with these permissions in the room |
+| `has_permissions(...)` | Members with these permissions in the lane |
+| `has_role(...)`, `has_any_role(...)` | Members with a role |
+| `is_owner()` | The owner of the bot |
+| `cooldown(rate, per, bucket)` | Everybody, but not too often |
+| `check(function)` | Your own rule |
+
+- `has_permissions` reads the overwrites of the lane. The bot needs the `manage_lanes` permission for that.
+- `is_owner` needs `owner_id` or `owner_ids` in `Bot()`, because Veiled does not tell a bot who owns it.
+
+## Errors
+
+`on_command_error` receives every error of a text command:
+
+```python
+@bot.event
+async def on_command_error(ctx: commands.Context, error: commands.CommandError):
+    if isinstance(error, commands.CommandNotFound):
+        return
+    if isinstance(error, commands.CommandOnCooldown):
+        await ctx.send(f"Wait {error.retry_after:.0f} seconds.")
+    elif isinstance(error, commands.MissingRequiredArgument):
+        await ctx.send(f"The value for `{error.param.name}` is missing.")
+    elif isinstance(error, commands.UserInputError):
+        await ctx.send("I do not understand that value.")
+    elif isinstance(error, commands.CheckFailure):
+        await ctx.send("You cannot use this command.")
+    else:
+        raise error
+```
+
+Without this handler, the library writes the errors to the log.
+
+To handle the errors of one command only, use its `error` decorator:
+
+```python
+@clean.error
+async def clean_error(ctx: commands.Context, error: commands.CommandError):
+    await ctx.send("I could not delete the messages.")
+```

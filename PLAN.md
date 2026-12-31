@@ -166,7 +166,7 @@ Main decisions:
 3. **Commands: built.** `ext.commands` with groups, cogs, extensions, converters, flags, checks, cooldowns and help. `ext.tasks`.
 4. **Interactions: built and tested live.** Slash commands, groups, context menus, autocomplete, `tree.sync()`, buttons, selects, layouts, modals, dynamic items, persistent views, hybrid commands and `GroupCog`. The first answer is due in 3 seconds. The bot can answer for 15 minutes.
 5. **Room management: built and tested live, except the member cache and member events.** Members, roles, moderation, overwrites, threads, forums, invites, webhooks, scheduled events, direct messages, presence.
-6. **Release: version `0.1.0a0`.** A Sphinx site with the guide, the migration guide and the API reference. Two examples. `release.yml` publishes to PyPI when a GitHub release appears.
+6. **Release: version `0.1.0a0`.** A guide site in `guide/`, the same design as the guide of veiled.js. Sphinx builds the API reference. `guide.yml` checks the code of the guide and publishes both to GitHub Pages. Two examples. `release.yml` publishes to PyPI when a GitHub release appears.
 
 Voice playback is outside the plan. Music bots can use `veilink`.
 

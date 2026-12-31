@@ -1,0 +1,80 @@
+---
+title: Display components
+description: Build a message from containers, sections, text and images.
+---
+
+Display components give you control over the layout of a message. You place text, images, buttons and lines in the order that you want. The Veiled docs describe the raw format in [Visual containers](https://docs.veiled.lol/containers).
+
+<Chat label="A message built from display components">
+  <Message>
+    <Embed color="#6366f1" title="Game night">
+      <p>Friday at 20:00. We play three short games.</p>
+      <Row>
+        <Button>Join</Button>
+        <Button variant="secondary">Maybe</Button>
+      </Row>
+    </Embed>
+  </Message>
+</Chat>
+
+## Building the message
+
+Use `ui.LayoutView` instead of `ui.View`:
+
+```python
+class Answers(ui.ActionRow):
+    @ui.button(label="Join", style=veiled.ButtonStyle.primary)
+    async def join(self, interaction: veiled.Interaction, button: ui.Button):
+        await interaction.response.send_message("You are in.", ephemeral=True)
+
+    @ui.button(label="Maybe")
+    async def maybe(self, interaction: veiled.Interaction, button: ui.Button):
+        await interaction.response.send_message("Tell us later.", ephemeral=True)
+
+
+layout = ui.LayoutView()
+layout.add_item(
+    ui.Container(
+        ui.TextDisplay("## Game night\nFriday at 20:00. We play three short games."),
+        Answers(),
+        accent_color=0x6366F1,
+    )
+)
+await text_lane.send(view=layout)
+```
+
+<Callout type="warn">
+  You cannot combine a layout with text or embeds in the same message. Put your text in a `ui.TextDisplay`.
+</Callout>
+
+## The components
+
+| Class | What it shows |
+| --- | --- |
+| `ui.Container` | A box with a colored edge. It holds the other components |
+| `ui.TextDisplay` | Text with Markdown |
+| `ui.Section` | Text with a button or a small image next to it |
+| `ui.Thumbnail` | The small image of a section |
+| `ui.MediaGallery` | One or more large images |
+| `ui.File` | A file |
+| `ui.Separator` | A line or some space |
+| `ui.ActionRow` | Buttons or one select menu |
+
+## Sections
+
+A section puts text next to an image or a button:
+
+```python
+portrait = ui.Thumbnail("https://example.com/mara.png", description="Portrait of Mara")
+section = ui.Section("**Mara**\nJoined in March", accessory=portrait)
+```
+
+## Images and files
+
+Attach the file in the same message and refer to it with `attachment://`:
+
+```python
+layout = ui.LayoutView()
+layout.add_item(ui.MediaGallery(veiled.MediaGalleryItem("attachment://chart.png", description="Sales in May")))
+await text_lane.send(view=layout, file=veiled.File("chart.png"))
+```

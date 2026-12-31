@@ -1,0 +1,107 @@
+---
+title: Command handling
+description: Add slash commands and give each group its own file.
+---
+
+This page adds two slash commands to your bot. Then it moves them to their own file, so that the main file stays small.
+
+## Your first commands
+
+```python title="main.py"
+import os
+
+import veiled
+from veiled import app_commands
+
+
+class MyClient(veiled.Client):
+    def __init__(self):
+        super().__init__(intents=veiled.Intents.default())
+        self.tree = app_commands.CommandTree(self)
+
+    async def setup_hook(self):
+        await self.tree.sync()
+
+
+client = MyClient()
+
+
+@client.tree.command(description="Replies with Pong")
+async def ping(interaction: veiled.Interaction):
+    await interaction.response.send_message("Pong!")
+
+
+@client.tree.command(name="room", description="Shows facts about this room")
+@app_commands.room_only()
+async def show_room(interaction: veiled.Interaction):
+    room = interaction.room
+    if room is not None:
+        await interaction.response.send_message(f"{room.name} has {len(room.lanes)} lanes and {len(room.roles)} roles.")
+
+
+client.run(os.environ["VEILED_BOT_TOKEN"])
+```
+
+- `CommandTree` holds the slash commands of the bot.
+- `setup_hook()` runs once, after the login and before the connection. `tree.sync()` sends the commands to Veiled there.
+- The name of the function is the name of the command, unless you pass `name`.
+
+Start the bot and use both commands in your room:
+
+<Chat label="The bot answers two commands">
+  <Message replyTo="Mara" replyText="used /ping">Pong!</Message>
+  <Message replyTo="Mara" replyText="used /room" time="14:33">Reading Club has 6 lanes and 4 roles.</Message>
+</Chat>
+
+## Commands in their own file
+
+When you have more commands, put them in extensions. An extension is a file that the bot loads. This needs `commands.Bot`.
+
+```python title="cogs/fun.py"
+import random
+
+import veiled
+from veiled import app_commands
+from veiled.ext import commands
+
+
+class Fun(commands.Cog):
+    @app_commands.command(description="Throws a die")
+    async def roll(self, interaction: veiled.Interaction):
+        await interaction.response.send_message(f"You threw {random.randint(1, 6)}.")
+
+
+async def setup(bot: commands.Bot):
+    await bot.add_cog(Fun())
+```
+
+```python title="bot.py"
+import os
+
+import veiled
+from veiled.ext import commands
+
+EXTENSIONS = ["cogs.fun"]
+
+
+class MyBot(commands.Bot):
+    async def setup_hook(self):
+        for name in EXTENSIONS:
+            await self.load_extension(name)
+        await self.tree.sync()
+
+
+intents = veiled.Intents.default()
+intents.message_content = True
+bot = MyBot("!", intents=intents)
+bot.run(os.environ["VEILED_BOT_TOKEN"])
+```
+
+A `Bot` makes its own command tree in `bot.tree`. The prefix `"!"` is for [text commands](/text-commands/first-command), which need the `message_content` intent. If you use slash commands only, remove the two `intents` lines and pass `veiled.Intents.default()`.
+
+## Adding a command file
+
+1. Create a file in `cogs`.
+2. Write a cog class and a `setup()` function in it.
+3. Add its name to `EXTENSIONS`.
+4. Start the bot again.

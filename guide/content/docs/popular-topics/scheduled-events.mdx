@@ -1,0 +1,38 @@
+---
+title: Scheduled events
+description: Plan events for a room.
+---
+
+```python
+import datetime
+
+start = datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=1)
+event = await room.create_scheduled_event(
+    name="Game night",
+    lane=text_lane,
+    start_time=start,
+    end_time=start + datetime.timedelta(hours=2),
+    location="Town hall",
+)
+```
+
+Every scheduled event needs a `lane`, also when it happens somewhere else. The times need a time zone.
+
+## Changing and cancelling
+
+```python
+await event.edit(name="Big game night")
+await event.cancel()
+```
+
+Veiled cannot delete a scheduled event. `cancel()` fires `on_scheduled_event_update`.
+
+## Listening for answers
+
+```python
+@client.event
+async def on_scheduled_event_user_add(event: veiled.ScheduledEvent, user: veiled.User):
+    print(f"{user} wants to come to {event.name}")
+```
+
+`on_scheduled_event_user_remove` fires when somebody withdraws the answer. `event.users()` lists everybody who wants to come.

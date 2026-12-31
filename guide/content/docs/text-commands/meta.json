@@ -1,0 +1,9 @@
+{
+  "title": "Text Commands",
+  "pages": [
+    "first-command",
+    "arguments",
+    "checks",
+    "cogs"
+  ]
+}

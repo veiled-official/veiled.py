@@ -1,0 +1,71 @@
+---
+title: Moderation
+description: Time out, kick and ban members safely.
+---
+
+## The actions
+
+```python
+import datetime
+
+await member.timeout(datetime.timedelta(minutes=10), reason="Spam")
+await member.kick(reason="Spam")
+await member.ban(reason="Spam", delete_message_days=1)
+await room.unban(veiled.Object(id=user_id))
+```
+
+- Remove a timeout with `member.timeout(None)`. Veiled takes no reason for that.
+- Ban a user who is not in the room with `room.ban(veiled.Object(id=user_id))`.
+
+## Checking the person
+
+The bot often has a higher role than the person who uses the command. Without a check, a new moderator can ban an older one:
+
+```python
+def outranks(moderator: veiled.Member, target: veiled.Member) -> bool:
+    if moderator.id == moderator.room.owner_id:
+        return True
+    mine = moderator.top_role.position if moderator.top_role else 0
+    theirs = target.top_role.position if target.top_role else 0
+    return mine > theirs
+
+
+@tree.command(description="Bans a member")
+@app_commands.room_only()
+@app_commands.default_permissions(ban_members=True)
+@app_commands.checks.has_permissions(ban_members=True)
+async def ban(interaction: veiled.Interaction, member: veiled.Member):
+    if not isinstance(interaction.user, veiled.Member) or not outranks(interaction.user, member):
+        await interaction.response.send_message("You must have a higher role than that member.", ephemeral=True)
+        return
+    await member.ban()
+    await interaction.response.send_message(f"{member} is banned.", ephemeral=True)
+```
+
+<Chat label="The bot refuses a ban">
+  <Message replyTo="Theo" replyText="used /ban" ephemeral>You must have a higher role than that member.</Message>
+</Chat>
+
+Veiled refuses the action when the role of the bot is too low. The library then raises `veiled.Forbidden`.
+
+The [moderation example](https://github.com/veiled-official/veiled.py/blob/main/examples/moderation.py) contains a complete `/timeout`, `/kick` and `/ban`.
+
+## Deleting messages
+
+```python
+await message.delete()
+deleted = await text_lane.purge(limit=10)
+```
+
+`purge(limit=10)` reads the last 10 messages and deletes them. It skips messages in threads. Use `check` to choose:
+
+```python
+await text_lane.purge(limit=100, check=lambda message: message.author.bot)
+```
+
+## The ban list
+
+```python
+async for entry in room.bans():
+    print(entry.user, entry.reason)
+```
