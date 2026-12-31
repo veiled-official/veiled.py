@@ -166,13 +166,13 @@ Main decisions:
 3. **Commands: built.** `ext.commands` with groups, cogs, extensions, converters, flags, checks, cooldowns and help. `ext.tasks`.
 4. **Interactions: built and tested live.** Slash commands, groups, context menus, autocomplete, `tree.sync()`, buttons, selects, layouts, modals, dynamic items, persistent views, hybrid commands and `GroupCog`. The first answer is due in 3 seconds. The bot can answer for 15 minutes.
 5. **Room management: built and tested live, except the member cache and member events.** Members, roles, moderation, overwrites, threads, forums, invites, webhooks, scheduled events, direct messages, presence.
-6. **Release: prepared, not published.** A Sphinx site with the guide, the migration guide and the API reference. Two examples. `release.yml` publishes to PyPI when a GitHub release appears. PyPI needs a trusted publisher first.
+6. **Release: version `0.1.0a0`.** A Sphinx site with the guide, the migration guide and the API reference. Two examples. `release.yml` publishes to PyPI when a GitHub release appears.
 
 Voice playback is outside the plan. Music bots can use `veilink`.
 
 ## Server gaps
 
-We found these in the server code. Gaps 17 and 30 are fixed in production. A push to `main` of the server only builds images. The deploy is a separate manual run.
+We found these in the server code. Gaps 11, 17 and 30 are fixed in production. A push to `main` of the server only builds images. The deploy is a separate manual run.
 
 1. `GET /rooms/:id/lanes` answers 400 for every failure, including "Access denied" and internal errors. The library reads the text to see that a bot lost access.
 2. The gateway answers `Invalid bot token` also when its database lookup fails. The library checks the token again with `GET /bots/@me`.
@@ -184,7 +184,7 @@ We found these in the server code. Gaps 17 and 30 are fixed in production. A pus
 8. The Socket.IO gateway route gives no recommended shard count.
 9. Interactions, voice, presence and direct message events are not replayed.
 10. **New messages are not replayed.** `createLaneMessage` sends `MESSAGE_CREATE` without an outbox row. A bot that is offline for a moment never receives those messages. Edits and deletions are replayed.
-11. **Quoted text reaches bots without the `message_content` intent.** `redactBotMessageContent` removes `content`, `embeds`, `attachments`, `components` and `poll` from the message. It leaves `replyTo.content` and `forwardedFrom` in place. The library does not show them.
+11. **Quoted text reached bots without the `message_content` intent.** Replies and forwards still carried the text of the other message. The server is fixed, and a live test confirmed it.
 12. `MESSAGE_DELETE` arrives twice, and an edit with a link preview does too. One copy has no event ID.
 13. `GET /messages/:id/reactions/:emoji` and `GET /lanes/:id/pins` leave out `isBot` of the users.
 14. `PATCH /messages/:id` ignores `allowed_mentions`.
@@ -252,3 +252,5 @@ On 31 December 2026 the interactions ran against production in the test room, th
 Not tested live: global commands, persistent views after a restart, dynamic items, role, lane and mentionable menus, commands in threads, and answers after more than 5 seconds.
 
 On 31 December 2026 room management ran against production in the test room. These parts worked: loading and searching members, roles, lane options and overwrites, a cloned lane, threads with history and members, forum posts and tags, invites, a webhook, a scheduled event and the presence of the bot. In a direct message, sending, editing, reactions, history, buttons, a form and a reply worked. A slash command got a `Member` for its user and its option. The test found two errors in the library, which are fixed: `fetch_invite()` failed, and `on_thread_update` did not run after the bot's own edit. Not tested live: the member cache and member events, because the bot does not have the `members` intent, and nicknames, timeouts, kicks, bans and the roles of other members.
+
+On 31 December 2026 a bot stayed connected to production for 18 minutes and sent a message every minute. No message was lost. The server restarted twice in that time, and the bot resumed after 2.8 and 2.3 seconds. A longer run was not done.

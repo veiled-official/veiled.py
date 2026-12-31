@@ -2,12 +2,12 @@
 
 A Python library for Veiled bots. The API follows discord.py and uses Veiled names: `Room`, `Lane` and `Role`.
 
-This is an alpha. It connects a bot, caches its rooms, sends and receives messages, runs text commands, slash commands, buttons, forms and background loops, and manages members, roles, lanes, threads and invites. If you know discord.py, read [the migration guide](docs/migration.md).
+This is an alpha. It connects a bot, caches its rooms, sends and receives messages, runs text commands, slash commands, buttons, forms and background loops, and manages members, roles, lanes, threads and invites. If you know discord.py, read [the migration guide](https://github.com/veiled-official/veiled.py/blob/main/docs/migration.md).
 
-The library needs Python 3.11 or later. It is not on PyPI yet. To install it from a checkout:
+The library needs Python 3.11 or later. To install it from PyPI:
 
 ```sh
-python -m pip install .
+python -m pip install --pre veiled.py
 ```
 
 Do not install it next to the unrelated `veiled` package. Both packages use the import name `veiled`.
