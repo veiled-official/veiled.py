@@ -10,6 +10,7 @@ from .payload import Payload, read_id, read_permissions, read_str
 from .role import Role
 from .room_parts import (
     RoomEvents,
+    RoomGovernance,
     RoomInvites,
     RoomLanes,
     RoomMembers,
@@ -27,7 +28,9 @@ __all__ = ("Room",)
 LaneT = TypeVar("LaneT", bound=Lane)
 
 
-class Room(RoomMembers, RoomModeration, RoomLanes, RoomThreads, RoomRoles, RoomInvites, RoomEvents):
+class Room(
+    RoomMembers, RoomModeration, RoomLanes, RoomThreads, RoomRoles, RoomInvites, RoomEvents, RoomGovernance
+):
     """A Veiled room that the bot is installed in."""
 
     def __init__(self, state: ConnectionState, data: Payload, *, shard_id: int) -> None:

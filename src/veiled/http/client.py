@@ -50,7 +50,11 @@ class HTTPClient:
         reason: str | None = None,
     ) -> object:
         """Send a request. ``reason`` goes to the audit log, on the routes that read the header."""
-        url = self.api_url.joinpath("api/v1", route.path.lstrip("/"), encoded=True).update_query(query)
+        clean_path = route.path.lstrip("/")
+        if clean_path.startswith(("api/v1/", "api/v10/")):
+            url = self.api_url.joinpath(clean_path, encoded=True).update_query(query)
+        else:
+            url = self.api_url.joinpath("api/v1", clean_path, encoded=True).update_query(query)
 
         headers = {} if reason is None else {"X-Audit-Log-Reason": quote(reason)}
 
