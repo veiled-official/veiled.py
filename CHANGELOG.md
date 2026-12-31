@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.0a1
+
+New `Room` methods, on the v10 API:
+
+- Soundboard: list and send sounds.
+- AutoMod: list, create and delete rules.
+- Audit log: fetch entries.
+- Stages: fetch, create and delete stage instances.
+- Pruning: estimate and prune members.
+- Polls: fetch answer voters and end a poll.
+- Voice: list regions, fetch voice states, update your own or a member's state.
+
 ## 0.1.0a0
 
 The first alpha.

@@ -84,9 +84,7 @@ class RoomGovernance(RoomPart):
             query["action_type"] = action_type
         if before is not None:
             query["before"] = str(before)
-        data = await self._request_v10(
-            "GET", "/guilds/{guild_id}/audit-logs", query=query, guild_id=self.id
-        )
+        data = await self._request_v10("GET", "/guilds/{guild_id}/audit-logs", query=query, guild_id=self.id)
         return data if isinstance(data, dict) else {}
 
     async def fetch_stage_instance(self, lane_id: int) -> dict[str, object]:
@@ -193,9 +191,7 @@ class RoomGovernance(RoomPart):
             body["request_to_speak_timestamp"] = request_to_speak_timestamp
         await self._request_v10("PATCH", "/guilds/{guild_id}/voice-states/@me", json=body, guild_id=self.id)
 
-    async def update_member_voice_state(
-        self, user_id: int, lane_id: int, *, suppress: bool
-    ) -> None:
+    async def update_member_voice_state(self, user_id: int, lane_id: int, *, suppress: bool) -> None:
         """Promote or suppress a member in a stage channel."""
         await self._request_v10(
             "PATCH",
