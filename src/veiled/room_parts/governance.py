@@ -117,8 +117,10 @@ class RoomGovernance(RoomPart):
         if include_roles:
             query["include_roles"] = ",".join(str(r) for r in include_roles)
         data = await self._request_v10("GET", "/guilds/{guild_id}/prune", query=query, guild_id=self.id)
-        if isinstance(data, dict) and isinstance(data.get("pruned"), int):
-            return data["pruned"]
+        if isinstance(data, dict):
+            pruned = data.get("pruned")
+            if isinstance(pruned, int):
+                return pruned
         return 0
 
     async def prune_members(
@@ -133,8 +135,10 @@ class RoomGovernance(RoomPart):
         if include_roles:
             body["include_roles"] = [str(r) for r in include_roles]
         data = await self._request_v10("POST", "/guilds/{guild_id}/prune", json=body, guild_id=self.id)
-        if isinstance(data, dict) and isinstance(data.get("pruned"), int):
-            return data["pruned"]
+        if isinstance(data, dict):
+            pruned = data.get("pruned")
+            if isinstance(pruned, int):
+                return pruned
         return None
 
     async def fetch_poll_answer_voters(

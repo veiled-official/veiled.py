@@ -9,7 +9,7 @@ Starting in **0.1.0a1**, `Room` includes async methods backed by Veiled's Discor
 
 ```python
 sounds = await room.fetch_soundboard_sounds()
-await room.send_soundboard_sound(voice_lane_id, str(sounds[0]["sound_id"]))
+await room.send_soundboard_sound(lane_id, str(sounds[0]["sound_id"]))
 ```
 
 ## AutoMod
@@ -37,10 +37,10 @@ print(logs.get("audit_log_entries", []))
 ## Stage Instances & Voice
 
 ```python
-stage = await room.create_stage_instance(stage_lane_id, topic="Community Q&A")
+stage = await room.create_stage_instance(lane_id, topic="Community Q&A")
 regions = await room.fetch_voice_regions()
-await room.update_member_voice_state(user_id, stage_lane_id, suppress=False)
-await room.delete_stage_instance(stage_lane_id)
+await room.update_member_voice_state(user_id, lane_id, suppress=False)
+await room.delete_stage_instance(lane_id)
 ```
 
 ## Member Prune & Polls
