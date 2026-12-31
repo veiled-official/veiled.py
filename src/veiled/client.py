@@ -5,13 +5,13 @@ import inspect
 import logging
 from collections.abc import Callable, Coroutine, Iterator, Sequence
 from types import TracebackType
-from typing import Any, Self, TypeVar
+from typing import Any, ClassVar, Self, TypeVar
 
 from yarl import URL
 
 from . import utils
 from .application import AppInfo
-from .dispatcher import EventDispatcher
+from .dispatcher import EventDispatcher, Handler
 from .errors import ClientException
 from .events import assert_supported_event
 from .http import HTTPClient, normalize_token
@@ -56,6 +56,8 @@ class Client:
     allowed_mentions:
         The default limits for the mentions in every sent message.
     """
+
+    _extra_events: ClassVar[frozenset[str]] = frozenset()
 
     def __init__(
         self,
@@ -178,7 +180,7 @@ class Client:
             raise TypeError("An event handler must be a coroutine function.")
         if not name.startswith("on_"):
             raise ClientException(f"The name of an event handler must start with on_, not {name!r}.")
-        assert_supported_event(name.removeprefix("on_"))
+        assert_supported_event(name.removeprefix("on_"), self._extra_events)
         setattr(self, name, coro)
         return coro
 
@@ -196,7 +198,7 @@ class Client:
         """
         if event.startswith("on_"):
             raise ClientException(f"Use {event.removeprefix('on_')!r}, without the on_ prefix.")
-        assert_supported_event(event)
+        assert_supported_event(event, self._extra_events)
         return self._events.wait_for(event, check, timeout)
 
     async def on_error(self, event_method: str, /, *args: object, **kwargs: object) -> None:
@@ -210,7 +212,7 @@ class Client:
         """Check the token, load the bot identity and call :meth:`setup_hook`."""
         for name in dir(self):
             if name.startswith("on_"):
-                assert_supported_event(name.removeprefix("on_"))
+                assert_supported_event(name.removeprefix("on_"), self._extra_events)
         secret = normalize_token(token)
         if self.is_closed():
             raise ClientException("This client is closed. Create a new client.")
@@ -305,8 +307,12 @@ class Client:
     async def _report_error(self, event_method: str, *args: object) -> None:
         await self.on_error(event_method, *args)
 
-    def _dispatch(self, event: str, /, *args: object) -> asyncio.Task[None] | None:
-        return self._events.dispatch(event, getattr(self, f"on_{event}", None), *args)
+    def _dispatch(self, event: str, /, *args: object) -> list[asyncio.Task[None]]:
+        return self._events.dispatch(event, self._handlers(event), *args)
+
+    def _handlers(self, event: str) -> list[Handler]:
+        handler = getattr(self, f"on_{event}", None)
+        return [] if handler is None else [handler]
 
 
 def _is_cancelling() -> bool:

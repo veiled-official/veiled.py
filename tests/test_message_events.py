@@ -83,7 +83,7 @@ async def test_stored_mention_markup_becomes_mention_text(server: FakeVeiled) ->
         f'<span data-type="user" data-id="{OTHER_ID}" data-is-bot="true">@N</span> '
         f'<span class="mention mention-role" data-type="role" data-id="{ROLE_ID}">@Mods</span> '
         '<span class="mention mention-everyone" data-type="everyone">@everyone</span> '
-        '<span class="mention mention-time" data-type="time" data-timestamp="x">@time 5pm</span>'
+        '<span class="mention mention-time" data-type="time" data-timestamp="x">@time 5pm &amp; on</span>'
         " <span>a</span>"
     )
     mentions = [{"type": "USER", "targetId": str(OTHER_ID)}]
@@ -92,7 +92,8 @@ async def test_stored_mention_markup_becomes_mention_text(server: FakeVeiled) ->
         await eventually(lambda: client.log)
         message = client.log[0][1][0]
         assert (
-            message.content == f"<@{USER_ID}> <@{OTHER_ID}> <@&{ROLE_ID}> @everyone @time 5pm <span>a</span>"
+            message.content
+            == f"<@{USER_ID}> <@{OTHER_ID}> <@&{ROLE_ID}> @everyone @time 5pm & on <span>a</span>"
         )
         assert message.raw_mentions == [USER_ID, OTHER_ID]
         assert message.raw_role_mentions == [ROLE_ID]

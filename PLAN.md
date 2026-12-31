@@ -6,7 +6,7 @@ veiled.py is the Python counterpart of `@veiled-org/js`. The API follows discord
 
 - Distribution `veiled.py`, import `veiled`, Python 3.11 or later, MIT licence.
 - Runtime dependencies: `aiohttp` and `python-socketio`.
-- One package. `veiled.ext.commands` and `veiled.ext.tasks` arrive in milestone 3.
+- One package with `veiled.ext.commands` and `veiled.ext.tasks`.
 - There are no `Guild` or `Channel` aliases.
 - `veiled.py`, `veiled-py` and `veiledpy` were free on PyPI when we checked.
 - **Import conflict:** PyPI has an unrelated `veiled` package (0.2.6, a Fernet encryption tool). It also installs `veiled/__init__.py`. If both packages are installed, one overwrites files of the other.
@@ -24,6 +24,12 @@ veiled.py is the Python counterpart of `@veiled-org/js`. The API follows discord
 | `state/` | Room cache, message cache, users, and the handling of each gateway event |
 | `messageable.py`, `history.py`, `outgoing.py` | Sending, reading and deleting messages in a lane |
 | `message.py`, `reaction.py`, `embed.py`, `file.py` and others | One public class or concern per file |
+| `ext/commands/bot.py`, `cog.py`, `extensions.py` | `Bot`, cogs, and modules that load at run time |
+| `ext/commands/core.py`, `groups.py`, `context.py` | Commands, groups and the context of one use |
+| `ext/commands/view.py`, `arguments.py`, `converter.py`, `model_converters.py`, `flags.py` | From the text of a message to the arguments of a function |
+| `ext/commands/checks.py`, `access.py`, `cooldowns.py` | Checks, roles and permissions, cooldowns |
+| `ext/commands/help.py`, `help_pages.py`, `paginator.py` | Help commands |
+| `ext/tasks/` | `tasks.loop` |
 
 Main decisions:
 
@@ -55,6 +61,16 @@ Main decisions:
 - `edit()` has no `allowed_mentions`, because the Veiled route ignores it. The default of the client also does not apply to an edit.
 - `send()` has no `tts`, `stickers`, `poll`, `nonce`, `view`, `silent` and `suppress_embeds`. Python raises `TypeError` for them. `view` arrives in milestone 4.
 - Veiled stores a mention as an HTML `<span>`. `message.content` gives `<@id>`, `<@&id>`, `@everyone` and `@here` again.
+- `commands.Bot` starts no command for messages of bots, webhooks and Veiled. Every prefix needs the `message_content` intent. The bot logs a warning without it.
+- `has_permissions` and `bot_has_permissions` load the lane overwrites. Without `manage_lanes` they raise `ClientException`, and the command does not run. Discord sends this data to every bot. `has_room_permissions` ignores overwrites.
+- Role and permission checks send requests, at most once for each address and message. There is no `ctx.permissions`.
+- `Bot.is_owner()` needs `owner_id` or `owner_ids`. Without them it raises `UnsupportedFeature`.
+- An unknown command option raises `TypeError`. discord.py ignores it.
+- `UserConverter` finds a name only among users that the bot has seen. There is no `MemberConverter` until milestone 5.
+- `MessageConverter` takes `<message ID>` or `<lane ID>-<message ID>`, not a link.
+- `clean_content` has only the option `fix_lane_mentions`. `BucketType.role`, `CogMeta`, `AutoShardedBot`, `dm_only` and the help option `dm_help=True` do not exist.
+- `hybrid_command`, `GroupCog` and `Bot.tree` arrive in milestone 4.
+- `tasks.loop` runs an iteration again after a network error, as discord.py does. A message can be sent twice. `reconnect=False` prevents that.
 - `Attachment.url` stops working after about an hour.
 
 ## Name table
@@ -88,18 +104,23 @@ Main decisions:
 | `commands.Bot`, `Context`, `Cog`, `tasks.loop` | same | 3 |
 | `ctx.guild`, `ctx.channel` | `ctx.room`, `ctx.lane` | 3 |
 | `commands.guild_only()` | `commands.room_only()` | 3 |
+| `has_guild_permissions`, `bot_has_guild_permissions` | `has_room_permissions`, `bot_has_room_permissions` | 3 |
+| `BucketType.guild`, `BucketType.channel` | `BucketType.room`, `BucketType.lane` | 3 |
+| `TextChannelConverter`, `GuildConverter` and others | `TextLaneConverter`, `RoomConverter` and others | 3 |
+| `ChannelNotFound`, `GuildNotFound`, `NSFWChannelRequired` | `LaneNotFound`, `RoomNotFound`, `NSFWLaneRequired` | 3 |
+| `CurrentChannel`, `CurrentGuild` | `CurrentLane`, `CurrentRoom` | 3 |
 | `app_commands`, `CommandTree`, `ui` | same | 4 |
 | `Interaction.guild`, `Interaction.channel` | `Interaction.room`, `Interaction.lane` | 4 |
 | `Member`, `Thread`, `Invite`, `Webhook`, `ScheduledEvent` | same | 5 |
 | `PermissionOverwrite`, `DMChannel` | `PermissionOverwrite`, `DMLane` | 5 |
 
-Names for milestones 3 to 5 are proposals.
+Names for milestones 4 and 5 are proposals.
 
 ## Milestones and coverage
 
 1. **Foundation: built.** Packaging, CI file, REST, gateway, replay, `Client`, intents, permissions, errors, cache of rooms, lanes and roles.
 2. **Messages: built.** Messages, replies, edits, reactions, pins, history, files, embeds, allowed mentions, avatars and icons.
-3. **Commands.** `ext.commands` and `ext.tasks`.
+3. **Commands: built.** `ext.commands` with groups, cogs, extensions, converters, flags, checks, cooldowns and help. `ext.tasks`.
 4. **Interactions.** Slash commands, `tree.sync()`, buttons, selects, modals. The first answer is due in 3 seconds. The token lasts 15 minutes.
 5. **Room management.** Members, roles, moderation, overwrites, threads, forums, invites, webhooks, scheduled events, direct messages, presence.
 6. **Release.** Documentation, migration guide, examples, a long connection test, PyPI.
@@ -108,7 +129,7 @@ Voice playback is outside the plan. Music bots can use `veilink`.
 
 ## Server gaps
 
-We found these in the server code. We did not change it.
+We found these in the server code. Only gap 17 has a fix.
 
 1. `GET /rooms/:id/lanes` answers 400 for every failure, including "Access denied" and internal errors. The library reads the text to see that a bot lost access.
 2. The gateway answers `Invalid bot token` also when its database lookup fails. The library checks the token again with `GET /bots/@me`.
@@ -126,7 +147,10 @@ We found these in the server code. We did not change it.
 14. `PATCH /messages/:id` ignores `allowed_mentions`.
 15. Pinning a message sends no `MESSAGE_UPDATE`. Bots see only the pin notice.
 16. History cannot start at a date. A cursor to a message that a single request deleted gives 404.
-17. Bots receive mentions in `content` as HTML spans with the display name. veiled.js does not convert them. `formatMentionsInContent` does not escape the display name, but the direct message version does.
+17. Bots receive mentions in `content` as HTML spans with the display name. **Fixed on 31 December 2026:** veiled.js converts them since commit `e247d93`. The server escapes the names on the branch `fix/escape-mention-names` (commit `449a99103`). That branch is not merged.
+18. `GET /bots/@me` does not name the owner of the application. This affects `is_owner`.
+19. `GET /lanes/:id/permission-overwrites` needs `MANAGE_CHANNELS`, and no other route outside `/api/v10` gives the lane permissions of a member. This affects `has_permissions`.
+20. A nickname that contains `@here` or another mentioned name can get a second span inside its own. This comes from reading `formatMentionsInContent`. We did not test it.
 
 Observations about veiled.js:
 
@@ -138,6 +162,8 @@ Observations about veiled.js:
 
 1. Can the server return one member by ID before milestone 5?
 2. Can the server replay new messages (gap 10)?
+3. Can `GET /bots/@me` return the owner ID (gap 18)?
+4. Can a bot read lane permissions without `manage_lanes` (gap 19)?
 
 ## Decisions
 

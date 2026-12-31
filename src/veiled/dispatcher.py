@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Iterable
 from typing import Any, TypeAlias
 
 _log = logging.getLogger(__name__)
@@ -20,10 +20,11 @@ class EventDispatcher:
         self._waiters: dict[str, list[tuple[asyncio.Future[Any], Check | None]]] = {}
         self._tasks: set[asyncio.Task[None]] = set()
 
-    def dispatch(self, name: str, handler: Handler | None, *args: object) -> asyncio.Task[None] | None:
+    def dispatch(self, name: str, handlers: Iterable[Handler], *args: object) -> list[asyncio.Task[None]]:
         self._resolve_waiters(name, args)
-        if handler is None:
-            return None
+        return [self._start(name, handler, args) for handler in handlers]
+
+    def _start(self, name: str, handler: Handler, args: tuple[object, ...]) -> asyncio.Task[None]:
         task = asyncio.create_task(self._run(name, handler, args), name=f"veiled: on_{name}")
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)

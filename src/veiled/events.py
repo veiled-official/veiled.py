@@ -40,11 +40,11 @@ UNSUPPORTED_EVENTS = frozenset(
 )
 
 
-def assert_supported_event(name: str) -> None:
+def assert_supported_event(name: str, extra: frozenset[str] = frozenset()) -> None:
     """Refuse an event that would never arrive, so that its handler does not stay silent."""
     if name in RENAMED_EVENTS:
         raise UnsupportedFeature(f"Veiled has no on_{name} event. Use on_{RENAMED_EVENTS[name]}.")
-    if name in UNSUPPORTED_EVENTS:
+    if name in UNSUPPORTED_EVENTS and name not in extra:
         raise UnsupportedFeature(
             f"This version of veiled.py does not dispatch on_{name}. Use on_socket_event."
         )

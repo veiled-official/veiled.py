@@ -9,6 +9,7 @@ import pytest
 
 import veiled
 
+from .support.command_bot import CommandBot
 from .support.fake_veiled import TOKEN, FakeVeiled
 
 FAST = 0.05
@@ -86,3 +87,10 @@ class EventLog(RecordingClient):
 
     def logged(self) -> list[str]:
         return [name for name, _ in self.log]
+
+
+@pytest.fixture
+async def bot(server: FakeVeiled) -> AsyncIterator[CommandBot]:
+    command_bot = CommandBot(server)
+    async with running(command_bot):
+        yield command_bot

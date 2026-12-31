@@ -32,6 +32,9 @@ class UserStore:
         own = self._state.user
         return own if own is not None and own.id == user_id else self._users.get(user_id)
 
+    def find(self, name: str) -> User | None:
+        return next((user for user in self._users.values() if name in (user.name, user.global_name)), None)
+
     def store(self, data: Payload) -> User:
         user = User(self._state, data)
         self._users[user.id] = user

@@ -20,7 +20,7 @@ _log = logging.getLogger(__name__)
 
 
 class Dispatch(Protocol):
-    def __call__(self, name: str, /, *args: object) -> asyncio.Task[None] | None: ...
+    def __call__(self, name: str, /, *args: object) -> list[asyncio.Task[None]]: ...
 
 
 class Session:
@@ -106,9 +106,9 @@ class Session:
         except Exception:
             _log.exception("The room cache could not apply %s and may be outdated.", event.name)
             emissions = []
-        started = [self._dispatch("socket_event", event.name, event.payload)]
-        started += [self._dispatch(name, *args) for name, args in emissions]
-        tasks = [task for task in started if task]
+        tasks = self._dispatch("socket_event", event.name, event.payload)
+        for name, args in emissions:
+            tasks += self._dispatch(name, *args)
         if tasks:
             await asyncio.wait(tasks)
 

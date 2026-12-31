@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from html import unescape
 
 _MENTION_SPAN = re.compile(
     r'<span\b(?=[^>]*\bdata-type="(?P<type>user|role|everyone|here|time)")'
@@ -17,4 +18,4 @@ def restore_mentions(content: str) -> str:
 
 def _restore(match: re.Match[str]) -> str:
     prefix = _PREFIXES.get(match["type"])
-    return f"<{prefix}{match['id']}>" if prefix and match["id"] else match["text"]
+    return f"<{prefix}{match['id']}>" if prefix and match["id"] else unescape(match["text"])
