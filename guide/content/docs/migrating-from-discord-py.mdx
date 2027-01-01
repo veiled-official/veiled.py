@@ -98,8 +98,30 @@ async def where(ctx):
 - A scheduled event can be cancelled, not deleted.
 - `client.fetch_invite()` gives a preview. Its limits, roles and inviter are `None`.
 
+## Governance, voice, and polls (v0.1.0a1)
+
+`Room` exposes REST v10 helpers for features added in `0.1.0a1`:
+
+- **Soundboard:** `room.fetch_soundboard_sounds()`, `room.send_soundboard_sound()`
+- **AutoMod:** `room.fetch_automod_rules()`, `room.create_automod_rule()`, `room.delete_automod_rule()`
+- **Audit log:** `room.fetch_audit_logs()`
+- **Stage instances:** `room.fetch_stage_instance()`, `room.create_stage_instance()`, `room.delete_stage_instance()`
+- **Member pruning:** `room.estimate_prune_members()`, `room.prune_members()`
+- **Polls:** `room.fetch_poll_answer_voters()`, `room.expire_poll()`
+- **Voice:** `room.fetch_voice_regions()`, `room.fetch_voice_state()`, `room.update_own_voice_state()`, `room.update_member_voice_state()`
+
+## Compatibility helpers (`veiled.compat`)
+
+> Available on `main` for the next release after `0.1.0a1`.
+
+If you want to keep an existing `discord.py` bot running against Veiled with minimal changes, `veiled.compat` provides:
+
+- `patch_discord_py()`: patches `discord.http.Route.BASE`, `discord.asset.Asset.BASE`, and gateway URL attributes to point at Veiled without rewriting bot code.
+- `VeiledV10Client`: lightweight async REST v10 client with automatic 429 retry, `X-Audit-Log-Reason` support, and helpers for messages, polls, bulk bans, pruning, soundboard, AutoMod, audit logs, stage instances, webhooks, role connection metadata, and test entitlements.
+- `verify_interaction_signature()`: verifies Ed25519 HTTP interaction signatures (`X-Signature-Ed25519` + `X-Signature-Timestamp`).
+
 ## Not available
 
-Voice, `AutoShardedClient`, polls, AutoMod, the audit log, emoji and sticker management, `Guild.edit()`, `permissions_for()`, bulk bans, `Webhook.from_url()` and the events for typing, voice and polls.
+Voice audio streaming/playback (`VoiceClient`), `AutoShardedClient`, creating polls via `send(poll=...)`, emoji and sticker management, `Guild.edit()`, `permissions_for()`, bulk bans on `Room`, `Webhook.from_url()`, and high-level typed events for typing, voice, and polls.
 
 `on_socket_event(name, payload)` receives every gateway event, also those that the library does not handle.
