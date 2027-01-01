@@ -11,6 +11,7 @@ from typing import Any
 
 import aiohttp
 import pytest
+from yarl import URL
 
 from veiled.compat import (
     DEFAULT_API_BASE_URL,
@@ -75,6 +76,15 @@ def test_patch_discord_py_on_duck_typed_module(monkeypatch: pytest.MonkeyPatch) 
     assert fake_discord.http.Route.BASE == "http://127.0.0.1:4910/api/v10"
     assert fake_discord.asset.Asset.BASE == "http://127.0.0.1:4910/cdn"
     assert fake_discord.gateway.DiscordWebSocket.DEFAULT_GATEWAY == "ws://127.0.0.1:4910"
+
+
+def test_patch_preserves_discord_py_gateway_url_type() -> None:
+    discord_mod = _make_fake_discord()
+    discord_mod.gateway.DiscordWebSocket.DEFAULT_GATEWAY = URL("wss://gateway.discord.gg/")
+    result = patch_discord_py(discord_module=discord_mod)
+    assert result.installed
+    assert isinstance(discord_mod.gateway.DiscordWebSocket.DEFAULT_GATEWAY, URL)
+    assert discord_mod.gateway.DiscordWebSocket.DEFAULT_GATEWAY.with_query(v=10).host == "gateway.veiled.lol"
 
 
 def test_patch_discord_py_when_not_installed(monkeypatch: pytest.MonkeyPatch) -> None:

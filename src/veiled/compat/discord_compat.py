@@ -11,6 +11,7 @@ from typing import Any
 from urllib.parse import quote
 
 import aiohttp
+from yarl import URL
 
 from .._version import __version__
 from ..errors import Forbidden, HTTPException, NotFound, VeiledServerError
@@ -97,7 +98,8 @@ def patch_discord_py(
     if gateway_mod is not None:
         ws_cls = getattr(gateway_mod, "DiscordWebSocket", None)
         if ws_cls is not None:
-            ws_cls.DEFAULT_GATEWAY = clean_gateway
+            current_gateway = getattr(ws_cls, "DEFAULT_GATEWAY", None)
+            ws_cls.DEFAULT_GATEWAY = URL(clean_gateway) if isinstance(current_gateway, URL) else clean_gateway
             patched.append("discord.gateway.DiscordWebSocket.DEFAULT_GATEWAY")
         if hasattr(gateway_mod, "GATEWAY"):
             gateway_mod.GATEWAY = clean_gateway
