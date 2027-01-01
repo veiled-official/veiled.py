@@ -43,7 +43,7 @@ jobs:
       - run: uv build
       - run: uv venv --no-project "$RUNNER_TEMP/clean"
       - run: uv pip install --python "$RUNNER_TEMP/clean" dist/*.whl
-      - run: '"$RUNNER_TEMP/clean/bin/python" -I -c "import veiled; print(veiled.__version__)"'
+      - run: '"$RUNNER_TEMP/clean/bin/python" -I -c "import veiled; from veiled.compat import VeiledV10Client, patch_discord_py; print(veiled.__version__, VeiledV10Client.__name__, callable(patch_discord_py))"'
 
   docs:
     runs-on: ubuntu-latest

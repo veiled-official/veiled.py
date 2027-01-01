@@ -29,6 +29,12 @@ def test_permissions() -> None:
     assert not permissions.administrator
     permissions.update(administrator=True)
     assert permissions.administrator
+    high = veiled.Permissions(bypass_slowmode=True, pin_messages=True, view_lanes=True)
+    assert high.value == (1 << 52) | (1 << 51) | (1 << 10)
+    assert high.bypass_slowmode
+    assert high.pin_messages
+    assert high.view_lanes
+    assert veiled.Permissions(bypass_slowmode=True).is_subset(high)
     with pytest.raises(TypeError):
         permissions.update(manage_guild=True)
 
