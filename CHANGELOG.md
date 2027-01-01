@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0a2
+
+- Include the `veiled.compat` Discord.py endpoint patcher, v10 REST helpers, and migration guide in the distribution.
+- Add a reference bot and local compatibility tests.
+
 ## 0.1.0a1
 
 New `Room` methods, on the v10 API:
