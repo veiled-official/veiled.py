@@ -35,6 +35,14 @@ jobs:
           uv run --isolated --no-project --python 3.11 --resolution lowest-direct
           --with . --with 'pytest>=9.2' --with 'pytest-asyncio>=1.5' pytest
 
+  discord-compat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run --with 'discord.py>=2.5,<3' pytest tests/test_compat_and_conformance.py::test_patch_real_discord_py_gateway
+
   package:
     runs-on: ubuntu-latest
     steps:

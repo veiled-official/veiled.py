@@ -87,6 +87,20 @@ def test_patch_preserves_discord_py_gateway_url_type() -> None:
     assert discord_mod.gateway.DiscordWebSocket.DEFAULT_GATEWAY.with_query(v=10).host == "gateway.veiled.lol"
 
 
+def test_patch_real_discord_py_gateway(monkeypatch: pytest.MonkeyPatch) -> None:
+    discord = pytest.importorskip("discord")
+    monkeypatch.setattr(discord.http.Route, "BASE", discord.http.Route.BASE)
+    monkeypatch.setattr(discord.asset.Asset, "BASE", discord.asset.Asset.BASE)
+    gateway = discord.gateway.DiscordWebSocket
+    monkeypatch.setattr(gateway, "DEFAULT_GATEWAY", gateway.DEFAULT_GATEWAY)
+    result = patch_discord_py(discord_module=discord)
+    assert result.installed
+    assert discord.http.Route.BASE == DEFAULT_API_BASE_URL
+    assert str(gateway.DEFAULT_GATEWAY.with_query(v=10, encoding="json")) == (
+        "wss://gateway.veiled.lol/?v=10&encoding=json"
+    )
+
+
 def test_patch_discord_py_when_not_installed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delitem(sys.modules, "discord", raising=False)
     real_import = __import__
