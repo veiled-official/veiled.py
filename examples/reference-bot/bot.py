@@ -19,6 +19,7 @@ try:
 except ModuleNotFoundError:
     _veilink = None
 
+
 class FeedbackModal(ui.Modal, title="Submit Feedback"):
     summary = ui.TextInput[Any](label="Summary", max_length=100)
     details = ui.TextInput[Any](
@@ -35,6 +36,7 @@ class FeedbackModal(ui.Modal, title="Submit Feedback"):
         )
         embed.set_footer(text=f"Submitted by {interaction.user}")
         await interaction.response.send_message(embed=embed, ephemeral=True)
+
 
 class WelcomePanel(ui.View):
     def __init__(self) -> None:
@@ -55,6 +57,7 @@ class WelcomePanel(ui.View):
         embed.add_field(name="Lanes", value=str(len(room.lanes)), inline=True)
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
+
 class ReferenceBot(veiled.Client):
     def __init__(self) -> None:
         intents = veiled.Intents.default()
@@ -70,8 +73,10 @@ class ReferenceBot(veiled.Client):
     async def on_ready(self) -> None:
         print(f"Reference bot ready as {self.user}")
 
+
 bot = ReferenceBot()
 tree = bot.tree
+
 
 @tree.command()
 async def panel(interaction: veiled.Interaction[ReferenceBot]) -> None:
@@ -82,6 +87,7 @@ async def panel(interaction: veiled.Interaction[ReferenceBot]) -> None:
         color=veiled.Color(0x5865F2),
     )
     await interaction.response.send_message(embed=embed, view=WelcomePanel())
+
 
 @tree.command()
 @app_commands.room_only()
@@ -97,6 +103,7 @@ async def timeout(
     await member.timeout(datetime.timedelta(minutes=minutes), reason=reason)
     await interaction.response.send_message(f"Timed out {member} for {minutes}m.", ephemeral=True)
 
+
 @tree.command()
 @app_commands.room_only()
 @app_commands.default_permissions(kick_members=True)
@@ -110,10 +117,13 @@ async def kick(
     await member.kick(reason=reason)
     await interaction.response.send_message(f"Kicked {member}.", ephemeral=True)
 
+
 @tree.command()
 @app_commands.room_only()
 @app_commands.default_permissions(ban_members=True)
-@app_commands.describe(member="Member to ban", days="Delete message history (days)", reason="Audit log reason")
+@app_commands.describe(
+    member="Member to ban", days="Delete message history (days)", reason="Audit log reason"
+)
 async def ban(
     interaction: veiled.Interaction[ReferenceBot],
     member: veiled.Member,
@@ -123,6 +133,7 @@ async def ban(
     """Ban a member from the room."""
     await member.ban(delete_message_days=days, reason=reason)
     await interaction.response.send_message(f"Banned {member}.", ephemeral=True)
+
 
 @tree.command(name="automod-list")
 @app_commands.room_only()
@@ -135,6 +146,7 @@ async def automod_list(interaction: veiled.Interaction[ReferenceBot]) -> None:
     rules = await room.fetch_automod_rules()
     summary = "\n".join(f"- `{r.get('id')}`: {r.get('name')}" for r in rules) or "No AutoMod rules."
     await interaction.response.send_message(summary, ephemeral=True)
+
 
 @tree.command(name="automod-block")
 @app_commands.room_only()
@@ -164,6 +176,7 @@ async def automod_block(
         f"Created AutoMod rule `{rule.get('id')}` blocking `{keyword}`.", ephemeral=True
     )
 
+
 @tree.command()
 @app_commands.room_only()
 @app_commands.describe(voice_lane_id="Voice or stage lane ID", sound_id="Optional sound ID to play")
@@ -184,6 +197,7 @@ async def soundboard(
     lines = [f"- `{s.get('sound_id')}`: {s.get('name')}" for s in sounds]
     await interaction.response.send_message("\n".join(lines) or "No soundboard sounds.", ephemeral=True)
 
+
 @tree.command(name="poll-voters")
 @app_commands.room_only()
 @app_commands.describe(message_id="Poll message ID", answer_id="1-based answer ID")
@@ -201,6 +215,7 @@ async def poll_voters(
     names = ", ".join(str(u.get("username", u.get("id"))) for u in voters) or "No voters yet."
     await interaction.response.send_message(f"Answer {answer_id} voters: {names}", ephemeral=True)
 
+
 @tree.command(name="poll-expire")
 @app_commands.room_only()
 @app_commands.default_permissions(manage_messages=True)
@@ -213,6 +228,7 @@ async def poll_expire(interaction: veiled.Interaction[ReferenceBot], message_id:
         return
     await room.expire_poll(lane.id, int(message_id))
     await interaction.response.send_message(f"Expired poll `{message_id}`.", ephemeral=True)
+
 
 @tree.command(name="audit-logs")
 @app_commands.room_only()
@@ -231,6 +247,7 @@ async def audit_logs(
     count = len(entries) if isinstance(entries, list) else 0
     await interaction.response.send_message(f"Fetched {count} audit log entries.", ephemeral=True)
 
+
 @tree.command()
 @app_commands.room_only()
 @app_commands.describe(query="Track URL or search query")
@@ -247,6 +264,7 @@ async def play(interaction: veiled.Interaction[ReferenceBot], query: str) -> Non
     await interaction.response.send_message(
         f"Prepared veilink playback request for `{query}` on `{node.uri}`.", ephemeral=True
     )
+
 
 if __name__ == "__main__":
     bot.run(os.environ["VEILED_BOT_TOKEN"])
