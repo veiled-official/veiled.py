@@ -22,6 +22,7 @@ DEFAULT_CDN_URL = "https://cdn.veiled.lol"
 _PYTHON = f"{sys.version_info.major}.{sys.version_info.minor}"
 _USER_AGENT = f"veiled.py/{__version__} Python/{_PYTHON} aiohttp/{aiohttp.__version__}"
 
+
 @dataclass(frozen=True, slots=True)
 class PatchResult:
     """Summary of what :func:`patch_discord_py` patched."""
@@ -31,6 +32,7 @@ class PatchResult:
     gateway_url: str
     cdn_url: str
     patched: tuple[str, ...] = field(default_factory=tuple)
+
 
 def _resolve_submodule(root: Any, name: str) -> Any:
     sub = getattr(root, name, None)
@@ -43,6 +45,7 @@ def _resolve_submodule(root: Any, name: str) -> Any:
         return importlib.import_module(full_name)
     except ModuleNotFoundError:
         return None
+
 
 def patch_discord_py(
     base_url: str = DEFAULT_API_BASE_URL,
@@ -108,11 +111,13 @@ def patch_discord_py(
         patched=tuple(patched),
     )
 
+
 _ED25519_P = (1 << 255) - 19
 _ED25519_L = (1 << 252) + 27742317777372353535851937790883648493
 _ED25519_D = (-121665 * pow(121666, _ED25519_P - 2, _ED25519_P)) % _ED25519_P
 _ED25519_I = pow(2, (_ED25519_P - 1) // 4, _ED25519_P)
 _ED25519_BY = (4 * pow(5, _ED25519_P - 2, _ED25519_P)) % _ED25519_P
+
 
 def _ed25519_xrecover(y: int) -> int | None:
     p = _ED25519_P
@@ -126,9 +131,16 @@ def _ed25519_xrecover(y: int) -> int | None:
         x = p - x
     return x
 
+
 _ED25519_BX = _ed25519_xrecover(_ED25519_BY)
 assert _ED25519_BX is not None
-_ED25519_B: tuple[int, int, int, int] = (_ED25519_BX, _ED25519_BY, 1, (_ED25519_BX * _ED25519_BY) % _ED25519_P)
+_ED25519_B: tuple[int, int, int, int] = (
+    _ED25519_BX,
+    _ED25519_BY,
+    1,
+    (_ED25519_BX * _ED25519_BY) % _ED25519_P,
+)
+
 
 def _ed25519_point_add(
     p1: tuple[int, int, int, int], p2: tuple[int, int, int, int]
@@ -146,6 +158,7 @@ def _ed25519_point_add(
     h = (b + a) % p
     return ((e * f) % p, (g * h) % p, (f * g) % p, (e * h) % p)
 
+
 def _ed25519_scalar_mul(scalar: int, point: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
     result: tuple[int, int, int, int] = (0, 1, 1, 0)
     addend = point
@@ -156,6 +169,7 @@ def _ed25519_scalar_mul(scalar: int, point: tuple[int, int, int, int]) -> tuple[
         addend = _ed25519_point_add(addend, addend)
         k >>= 1
     return result
+
 
 def _ed25519_decode_point(raw: bytes) -> tuple[int, int, int, int] | None:
     if len(raw) != 32:
@@ -174,11 +188,13 @@ def _ed25519_decode_point(raw: bytes) -> tuple[int, int, int, int] | None:
         x = _ED25519_P - x
     return (x, y, 1, (x * y) % _ED25519_P)
 
+
 def _ed25519_point_equal(p1: tuple[int, int, int, int], p2: tuple[int, int, int, int]) -> bool:
     p = _ED25519_P
     x1, y1, z1, _ = p1
     x2, y2, z2, _ = p2
     return (x1 * z2 - x2 * z1) % p == 0 and (y1 * z2 - y2 * z1) % p == 0
+
 
 def _ed25519_verify_raw(public_key: bytes, signature: bytes, message: bytes) -> bool:
     if len(public_key) != 32 or len(signature) != 64:
@@ -195,6 +211,7 @@ def _ed25519_verify_raw(public_key: bytes, signature: bytes, message: bytes) -> 
     lhs = _ed25519_scalar_mul(s_int, _ED25519_B)
     rhs = _ed25519_point_add(r_point, _ed25519_scalar_mul(k, a_point))
     return _ed25519_point_equal(lhs, rhs)
+
 
 def verify_interaction_signature(
     public_key_hex: str,
@@ -214,6 +231,7 @@ def verify_interaction_signature(
     message = timestamp.encode("utf-8") + body_bytes
     return _ed25519_verify_raw(public_key, signature, message)
 
+
 def _raise_for_status(status: int, reason: str | None, body: Any, retry_after: float | None) -> None:
     text = reason or f"HTTP {status}"
     code: str | None = None
@@ -232,6 +250,7 @@ def _raise_for_status(status: int, reason: str | None, body: Any, retry_after: f
         raise VeiledServerError(status, text, code=code, retry_after=retry_after)
     raise HTTPException(status, text, code=code, retry_after=retry_after)
 
+
 def _extract_retry_after(body: Any, header_value: str | None) -> float:
     if isinstance(body, Mapping):
         raw = body.get("retry_after")
@@ -243,6 +262,7 @@ def _extract_retry_after(body: Any, header_value: str | None) -> float:
         except ValueError:
             pass
     return 0.5
+
 
 class VeiledV10Client:
     """Lightweight async REST v10 client for Veiled with 429 retry and audit-log reason support."""
@@ -404,9 +424,7 @@ class VeiledV10Client:
             form = aiohttp.FormData()
             form.add_field("payload_json", json_lib.dumps(payload), content_type="application/json")
             for idx, (filename, file_bytes, content_type) in enumerate(files):
-                form.add_field(
-                    f"files[{idx}]", file_bytes, filename=filename, content_type=content_type
-                )
+                form.add_field(f"files[{idx}]", file_bytes, filename=filename, content_type=content_type)
             result = await self.request("POST", f"/channels/{channel_id}/messages", data=form)
         else:
             result = await self.request("POST", f"/channels/{channel_id}/messages", json=payload)
@@ -439,9 +457,7 @@ class VeiledV10Client:
     async def get_poll_answer_voters(
         self, channel_id: int | str, message_id: int | str, answer_id: int
     ) -> list[dict[str, Any]]:
-        result = await self.request(
-            "GET", f"/channels/{channel_id}/polls/{message_id}/answers/{answer_id}"
-        )
+        result = await self.request("GET", f"/channels/{channel_id}/polls/{message_id}/answers/{answer_id}")
         if isinstance(result, Mapping) and isinstance(result.get("users"), list):
             return [dict(u) for u in result["users"] if isinstance(u, Mapping)]
         return []
@@ -619,9 +635,7 @@ class VeiledV10Client:
     async def delete_automod_rule(
         self, guild_id: int | str, rule_id: int | str, *, reason: str | None = None
     ) -> None:
-        await self.request(
-            "DELETE", f"/guilds/{guild_id}/auto-moderation/rules/{rule_id}", reason=reason
-        )
+        await self.request("DELETE", f"/guilds/{guild_id}/auto-moderation/rules/{rule_id}", reason=reason)
 
     async def get_audit_logs(
         self,
@@ -672,9 +686,7 @@ class VeiledV10Client:
         payload: dict[str, Any] = {"name": name}
         if avatar is not None:
             payload["avatar"] = avatar
-        result = await self.request(
-            "POST", f"/channels/{channel_id}/webhooks", json=payload, reason=reason
-        )
+        result = await self.request("POST", f"/channels/{channel_id}/webhooks", json=payload, reason=reason)
         return dict(result) if isinstance(result, Mapping) else {}
 
     async def execute_webhook(

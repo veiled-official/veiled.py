@@ -76,6 +76,9 @@ def interruptible() -> Iterator[None]:
     signal.signal(signal.SIGINT, previous)
 
 
+@pytest.mark.skipif(
+    os.name == "nt", reason="SIGINT delivery to the running pytest process is not portable on Windows"
+)
 @pytest.mark.usefixtures("interruptible")
 def test_ctrl_c_stops_the_bot() -> None:
     with ServerThread() as server:
