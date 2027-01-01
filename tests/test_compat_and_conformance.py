@@ -11,6 +11,7 @@ from typing import Any
 
 import aiohttp
 import pytest
+from aiohttp import web
 
 from veiled.compat import (
     DEFAULT_API_BASE_URL,
@@ -20,7 +21,7 @@ from veiled.compat import (
     patch_discord_py,
     verify_interaction_signature,
 )
-from veiled.errors import HTTPException
+from veiled.errors import Forbidden, HTTPException, NotFound, VeiledServerError
 
 CONFORMANCE_SERVER = Path(r"F:\Projects\veiled-sdks\veiled-sdk-conformance\server\conformance-server.mjs")
 
@@ -113,6 +114,128 @@ def test_ed25519_interaction_signature_verification() -> None:
     assert verify_interaction_signature(pub2, sig2, "r", b"") is True
     assert verify_interaction_signature(pub2, sig2, "x", b"") is False
     assert verify_interaction_signature("not-hex", sig2, "", b"r") is False
+
+
+async def test_veiled_v10_client_local_mock_server() -> None:
+    """Verify VeiledV10Client REST auth, CRUD, multipart, 429 retry, errors, and cleanup locally."""
+    seen_auth: list[str | None] = []
+    seen_reasons: list[str | None] = []
+    rate_limit_hits = 0
+
+    async def get_me(request: web.Request) -> web.Response:
+        seen_auth.append(request.headers.get("Authorization"))
+        return web.json_response({"id": "100001", "username": "mock_bot"})
+
+    async def patch_me(request: web.Request) -> web.Response:
+        seen_auth.append(request.headers.get("Authorization"))
+        body = await request.json()
+        return web.json_response({"id": "100001", "username": body["username"]})
+
+    async def create_message(request: web.Request) -> web.Response:
+        seen_auth.append(request.headers.get("Authorization"))
+        if request.content_type.startswith("multipart/"):
+            reader = await request.multipart()
+            parts: dict[str, bytes] = {}
+            while True:
+                part = await reader.next()
+                if part is None:
+                    break
+                assert isinstance(part, aiohttp.BodyPartReader)
+                assert part.name is not None
+                parts[part.name] = await part.read()
+            payload = json.loads(parts["payload_json"].decode("utf-8"))
+            return web.json_response(
+                {"id": "500002", "content": payload["content"], "file_bytes": len(parts["files[0]"])}
+            )
+        body = await request.json()
+        return web.json_response({"id": "500001", "content": body["content"]})
+
+    async def edit_message(request: web.Request) -> web.Response:
+        body = await request.json()
+        return web.json_response({"id": request.match_info["mid"], "content": body["content"]})
+
+    async def delete_message(request: web.Request) -> web.Response:
+        seen_reasons.append(request.headers.get("X-Audit-Log-Reason"))
+        return web.Response(status=204)
+
+    async def rate_limited(_request: web.Request) -> web.Response:
+        nonlocal rate_limit_hits
+        rate_limit_hits += 1
+        if rate_limit_hits == 1:
+            return web.json_response({"message": "Too many requests", "retry_after": 0.01}, status=429)
+        return web.json_response({"ok": True})
+
+    async def error_route(request: web.Request) -> web.Response:
+        status = int(request.match_info["status"])
+        return web.json_response({"message": f"boom {status}", "code": 50001}, status=status)
+
+    app = web.Application()
+    app.router.add_get("/api/v10/users/@me", get_me)
+    app.router.add_patch("/api/v10/users/@me", patch_me)
+    app.router.add_post("/api/v10/channels/{cid}/messages", create_message)
+    app.router.add_patch("/api/v10/channels/{cid}/messages/{mid}", edit_message)
+    app.router.add_delete("/api/v10/channels/{cid}/messages/{mid}", delete_message)
+    app.router.add_get("/api/v10/test/ratelimit", rate_limited)
+    app.router.add_get("/api/v10/test/error/{status}", error_route)
+
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "127.0.0.1", 0)
+    await site.start()
+    try:
+        assert site._server is not None
+        sockets = getattr(site._server, "sockets", None)
+        assert sockets
+        port = sockets[0].getsockname()[1]
+        base_url = f"http://127.0.0.1:{port}/api/v10"
+
+        client = VeiledV10Client("Bot 100001.secret-token", base_url=base_url)
+        async with client as api:
+            me = await api.get_current_user()
+            assert me == {"id": "100001", "username": "mock_bot"}
+            updated = await api.edit_current_user(username="renamed_bot")
+            assert updated["username"] == "renamed_bot"
+
+            created = await api.create_message("400001", content="hello v10")
+            assert created == {"id": "500001", "content": "hello v10"}
+            edited = await api.edit_message("400001", created["id"], content="edited v10")
+            assert edited == {"id": "500001", "content": "edited v10"}
+            await api.delete_message("400001", created["id"], reason="cleanup test")
+
+            uploaded = await api.create_message(
+                "400001",
+                content="with file",
+                files=[("note.txt", b"hello bytes", "text/plain")],
+            )
+            assert uploaded == {"id": "500002", "content": "with file", "file_bytes": 11}
+
+            rl = await api.request("GET", "/test/ratelimit")
+            assert rl == {"ok": True}
+            assert rate_limit_hits == 2
+
+            with pytest.raises(HTTPException) as err_400:
+                await api.request("GET", "/test/error/400")
+            assert (err_400.value.status, err_400.value.code) == (400, "50001")
+
+            with pytest.raises(Forbidden) as err_403:
+                await api.request("GET", "/test/error/403")
+            assert err_403.value.status == 403
+
+            with pytest.raises(NotFound) as err_404:
+                await api.request("GET", "/test/error/404")
+            assert err_404.value.status == 404
+
+            with pytest.raises(VeiledServerError) as err_500:
+                await api.request("GET", "/test/error/500")
+            assert err_500.value.status == 500
+
+        assert client._session is not None
+        assert client._session.closed is True
+        assert seen_auth
+        assert all(header == "Bot 100001.secret-token" for header in seen_auth)
+        assert seen_reasons == ["cleanup%20test"]
+    finally:
+        await runner.cleanup()
 
 
 @pytest.mark.skipif(
