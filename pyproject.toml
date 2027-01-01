@@ -71,6 +71,7 @@ ignore = ["ASYNC110", "N818", "PLR0913", "PLR2004", "SIM905"]
 "src/veiled/**/__init__.py" = ["F403"]
 "src/veiled/ext/commands/view.py" = ["RUF001"]
 "tests/test_v10_governance.py" = ["PLR0911"]
+"tests/test_compat_and_conformance.py" = ["ASYNC220", "PLR0915"]
 
 [tool.mypy]
 strict = true
