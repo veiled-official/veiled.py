@@ -102,7 +102,8 @@ def test_patch_real_discord_py_gateway(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "discord.http.json_or_text" in result.patched
 
     class _FakeResp:
-        headers = {"content-type": "application/json; charset=utf-8"}
+        def __init__(self) -> None:
+            self.headers = {"content-type": "application/json; charset=utf-8"}
 
         async def text(self, encoding: str = "utf-8") -> str:
             return '{"id":"100001","username":"bot"}'
