@@ -99,6 +99,17 @@ def test_patch_real_discord_py_gateway(monkeypatch: pytest.MonkeyPatch) -> None:
     assert str(gateway.DEFAULT_GATEWAY.with_query(v=10, encoding="json")) == (
         "wss://gateway.veiled.lol/?v=10&encoding=json"
     )
+    assert "discord.http.json_or_text" in result.patched
+
+    class _FakeResp:
+        def __init__(self) -> None:
+            self.headers = {"content-type": "application/json; charset=utf-8"}
+
+        async def text(self, encoding: str = "utf-8") -> str:
+            return '{"id":"100001","username":"bot"}'
+
+    parsed = asyncio.run(discord.http.json_or_text(_FakeResp()))
+    assert parsed == {"id": "100001", "username": "bot"}
 
 
 def test_patch_discord_py_when_not_installed(monkeypatch: pytest.MonkeyPatch) -> None:

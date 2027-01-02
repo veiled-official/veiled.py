@@ -87,6 +87,20 @@ def patch_discord_py(
     if route_cls is not None:
         route_cls.BASE = clean_base
         patched.append("discord.http.Route.BASE")
+    if http_mod is not None and callable(getattr(http_mod, "json_or_text", None)):
+        utils_mod = _resolve_submodule(mod, "utils")
+        from_json = getattr(utils_mod, "_from_json", None) if utils_mod is not None else None
+        if callable(from_json):
+
+            async def _veiled_json_or_text(response: Any) -> Any:
+                text = await response.text(encoding="utf-8")
+                content_type = response.headers.get("content-type", "")
+                if content_type.split(";", 1)[0].strip().lower() == "application/json":
+                    return from_json(text)
+                return text
+
+            http_mod.json_or_text = _veiled_json_or_text
+            patched.append("discord.http.json_or_text")
 
     asset_mod = _resolve_submodule(mod, "asset")
     asset_cls = getattr(asset_mod, "Asset", None) if asset_mod is not None else None
