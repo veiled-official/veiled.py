@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0a3
+
+- Handle charset-qualified JSON responses in the Discord.py compatibility patch.
+
 ## 0.1.0a2
 
 - Include the `veiled.compat` Discord.py endpoint patcher, v10 REST helpers, and migration guide in the distribution.
